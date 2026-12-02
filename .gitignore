@@ -1,10 +1,10 @@
-# Local working notes & internal drafts (kept local, excluded from public repo)
+# Local manuscript sources, compiled PDFs & research notes (kept local, not pushed)
+manuscript/
 notes/
-
-# Build & generated experiment outputs (per workspace Git hygiene)
 build/
-output/
-results/
+
+# Lean 4 build & Mathlib package cache
+lean/.lake/
 
 # Python caches & packaging artifacts
 __pycache__/
@@ -16,17 +16,6 @@ dist/
 .pytest_cache/
 .venv/
 venv/
-
-# LaTeX auxiliary files
-*.aux
-*.bbl
-*.blg
-*.fdb_latexmk
-*.fls
-*.log
-*.out
-*.synctex.gz
-*.toc
 
 # OS / Editor files
 .DS_Store

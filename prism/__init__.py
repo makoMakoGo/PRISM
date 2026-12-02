@@ -1,7 +1,8 @@
-"""PRISM: Projective Root Isolation with Submerged Modes.
+"""PRISM: Projective Root Isolation and Submanifold Mapping.
 
-Certified computation of all real Z-eigenpairs of symmetric tensors via
-real-projective subdivision and dimension-free implicit fiber reduction.
+Complete real root isolation and rigorous interval verification for all real
+Z-eigenpairs of symmetric tensors via real-projective subdivision and
+dimension-free global implicit function reduction.
 """
 
 from .atlas import ChartSystem, Poly, certify_general_tensor, replay_verify_general
