@@ -1,0 +1,520 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1in]{geometry}
+\usepackage{booktabs,graphicx,microtype,placeins}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\setlist{nosep}
+\numberwithin{equation}{section}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\RP}{\mathbb{RP}}
+\newcommand{\Sph}{\mathbb{S}}
+\newcommand{\Sym}{\operatorname{Sym}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\interior}{\operatorname{int}}
+\newcommand{\TenA}{\mathcal{A}}
+\newcommand{\TenB}{\mathcal{B}}
+\newcommand{\TenE}{\mathcal{E}}
+\newcommand{\Kraw}{\mathcal{K}}
+\newcommand{\Ball}{\mathcal{B}}
+
+\title{\textbf{PRISM: Certified Computation of All Real Z-Eigenpairs\\of Symmetric Tensors via Projective Isolation and\\Implicit Fiber Reduction}}
+% Replace placeholder below with author name(s), affiliation(s), and email before posting.
+\author{Author information to be supplied}
+\date{December 2, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Computing all real Z-eigenpairs of a symmetric tensor requires not only locating stationary points across nonconvex spherical landscapes---including local extrema, saddle points, and zero-eigenvalue directions---but also certifying that no real eigendirection has been missed. We propose \textbf{PRISM} (\emph{Projective Root Isolation with Submerged Modes}), a certified framework uniting real-projective subdivision, exact real-degeneracy condition geometry, and dimension-free implicit fiber reduction. First, an eigenvalue-free local polynomial residual on real projective space, paired with orthogonal tensor-block remainder estimates and interval Krawczyk verification, decouples candidate root discovery from global completeness certification and guarantees finite termination for arbitrary tensor order and dimension whenever all real eigendirections are nondegenerate. Second, we derive an exact closed-form Frobenius distance from any symmetric tensor to the locus of tensors possessing a degenerate real eigendirection. The resulting real-spectral condition number governs both the uniform certification radius and the exponential ambient-dimension cost of full-space subdivision. Third, for radial--active symmetric tensors subjected to arbitrary dense, full-rank symmetric perturbations, we prove that all $n-k-1$ high-dimensional inactive coordinates collapse onto a unique global smooth graph over $k$ active coordinates with a contraction constant independent of the ambient dimension $n$. Using exact rational interval arithmetic, we verify complete real eigendirection sets across benchmark families, establish computer-assisted theorems certifying infinite families of full-rank dense cubic tensors with precisely five or seven real eigendirections in every ambient dimension $n\geq 3$, and compute all real eigenpairs for dense perturbed instances up to dimension $n=256$.
+\end{abstract}
+
+\noindent\textbf{Keywords:} symmetric tensors; Z-eigenpairs; real projective space; certified root isolation; interval Krawczyk method; implicit fiber reduction; condition number.\\
+\textbf{MSC (2020):} 15A69, 65G20, 65H10, 14P99.
+
+\section{Introduction}
+Real Z-eigenpairs of a symmetric tensor generalize unit-norm matrix eigenpairs to constrained stationary points of a homogeneous polynomial on the Euclidean unit sphere \cite{qi2005,lim2005}. Unlike symmetric matrices, higher-order symmetric tensors admit non-orthogonal real eigenvectors, multiple strict local maxima and minima, saddle points, and exponentially many critical directions. Consequently, an iterative solver designed to extract a dominant eigenpair cannot by itself solve the complete real spectral problem: repeated random restarts may rediscover known basins while leaving no certificate that all real eigendirections have been exhausted.
+
+Existing computational paradigms address this challenge with complementary trade-offs. Local iterative schemes---such as the shifted symmetric higher-order power method \cite{kolda2011} and Riemannian or orthogonal Newton correction methods \cite{jaffe2018}---offer low per-iteration cost in high ambient dimension $n$, yet lack a global completeness certificate. Conversely, global algebraic methods provide completeness guarantees at higher algebraic complexity: Jacobian semidefinite relaxations compute real eigenvalues sequentially through moment hierarchies \cite{cui2014}, while tensor homotopy continuation tracks all $N_{m,n}=((m-1)^n-1)/(m-2)$ isolated complex eigenpair classes \cite{cartwright2013,chen2016} and can be coupled with interval certification \cite{breiding2023,duff2024}. When a high-dimensional tensor possesses only a handful of real eigendirections amidst an astronomical number of complex ones---for example, five real directions versus $2^{256}-1\approx 1.16\times 10^{77}$ complex classes at $m=3$, $n=256$---enumerating the complex algebraic closure or forming full-dimensional moment matrices becomes prohibitive.
+
+In this work, we formulate complete real Z-spectral computation directly as a certified root-isolation problem on real projective space $\RP^{n-1}$ and introduce \textbf{PRISM} (\emph{Projective Root Isolation with Submerged Modes}). Our framework advances three interconnected mechanisms:
+\begin{enumerate}[label=(\roman*)]
+\item \textbf{Eigenvalue-free projective isolation and completeness (\S\ref{sec:prelim}--\S\ref{sec:global}).} By projecting the spherical stationarity equation onto local affine and tangent charts without dividing by the eigenvalue, we obtain a square polynomial residual system that captures local maxima, local minima, saddles, and zero-eigenvalue directions on an equal footing. Orthogonal tensor-block energy decompositions yield explicit nonlinear remainder bounds, enabling PRISM to decouple heuristic root discovery from verifiable exclusion, uniqueness, and cross-chart deduplication certificates. Under real nondegeneracy, Algorithm~1 terminates in finitely many steps for every order $m\geq 3$ and dimension $n\geq 2$ (Theorem~\ref{thm:complete}).
+\item \textbf{Exact distance to real eigendegeneracy and certification scale (\S\ref{sec:cond}).} Following the geometric conditioning program of Demmel \cite{demmel1987,breiding2024mag}, we derive an exact closed-form formula for the Frobenius distance $\Delta(\TenA)$ from $\TenA$ to the real ill-posed locus $\Sigma_{\R}$ of tensors admitting a degenerate real eigendirection (Theorem~\ref{thm:dist}). Unlike the complex algebraic eigendiscriminant \cite{buse2023}, $\Delta(\TenA)$ remains positive across complex singularities. We prove an explicit uniform certification radius $r_0\asymp \kappa(\TenA)^{-1}$ in terms of $\kappa(\TenA)=\lVert\TenA\rVert_F/\Delta(\TenA)$ (Theorem~\ref{thm:scale}), which simultaneously establishes finite termination and quantifies the $O(n[C_m\sqrt{n}\,\kappa(\TenA)]^{n-1})$ ambient-dimension barrier inherent to full-space subdivision.
+\item \textbf{Dimension-free implicit fiber reduction beyond low Tucker rank (\S\ref{sec:reduction}--\S\ref{sec:exp}).} Classical spectral reduction restricts tensors to a low-dimensional linear subspace via exact low Tucker rank \cite{jiang2017}, a property destroyed by any generic dense perturbation (Proposition~\ref{prop:fullrank}). For radial--active tensors perturbed by arbitrary dense symmetric tensors $\TenE$ with $\lVert\TenE\rVert_F\leq\varepsilon$, we prove that all $n-k-1$ submerged modes collapse globally onto a unique smooth nonlinear fiber $w=\phi(z)$ over the $k$ active coordinates, with contraction constants completely independent of $n$ (Theorems~\ref{thm:fiber} and~\ref{thm:bijection}). This exact reduction enables a single two-dimensional rational covering certificate to prove exact real eigendirection counts ($K_{\R}=5$ and $K_{\R}=7$) across infinite families of full-rank dense cubic tensors in \emph{every} dimension $n\geq 3$ (Theorem~\ref{thm:family}), scaling numerical eigenpair recovery to $n=256$ in $0.26\,\mathrm{s}$.
+\end{enumerate}
+
+\section{Problem Formulation and Riemannian Preliminaries}\label{sec:prelim}
+\subsection{Symmetric tensors and real projective eigendirections}
+Let $m\geq 3$ and $n\geq 2$, and consider a real symmetric order-$m$ tensor $\TenA\in\Sym^m(\R^n)$. Define its homogeneous polynomial form and scaled spherical objective by
+\begin{equation}\label{eq:poly}
+ P(x)=\TenA x^m,\qquad f(x)=\frac{1}{m}\TenA x^m,\qquad x\in\R^n,
+\end{equation}
+where $\TenA x^{m-1}\in\R^n$ and $\TenA x^{m-2}\in\Sym^2(\R^n)$ denote contraction along $m-1$ and $m-2$ modes, respectively. A pair $(\lambda,x)\in\R\times\R^n$ is a \emph{real Z-eigenpair} of $\TenA$ if
+\begin{equation}\label{eq:zeig}
+ \TenA x^{m-1}=\lambda x,\qquad x^\top x=1.
+\end{equation}
+Left-multiplying \eqref{eq:zeig} by $x^\top$ gives $\lambda=P(x)$. Because \eqref{eq:zeig} satisfies the antipodal symmetry
+\begin{equation}\label{eq:antipodal}
+ (\lambda,x)\sim\bigl((-1)^m\lambda,-x\bigr),
+\end{equation}
+the fundamental geometric object is a \emph{real projective eigendirection} $[x]\in\RP^{n-1}$. Once a unit representative $x\in\Sph^{n-1}$ is isolated for each eigendirection, both unit Z-eigenpairs follow from \eqref{eq:antipodal}. Throughout this paper, vector norms $\lVert\cdot\rVert$ denote the Euclidean $2$-norm, matrix norms $\lVert\cdot\rVert$ denote the induced spectral norm unless marked $\lVert\cdot\rVert_F$ or $\lVert\cdot\rVert_\infty$, and $\lVert\TenA\rVert_F$ denotes the full tensor Frobenius norm. Writing $P(x)=\sum_{|\alpha|=m}c_\alpha x^\alpha$ in multi-index notation with $\binom{m}{\alpha}=m!/(\alpha_1!\cdots\alpha_n!)$, symmetry of $\TenA$ yields the exact weighted norm identity
+\begin{equation}\label{eq:weightednorm}
+ \lVert\TenA\rVert_F^2=\sum_{|\alpha|=m}\frac{c_\alpha^2}{\binom{m}{\alpha}}.
+\end{equation}
+
+\subsection{Riemannian gradient, Hessian, and nondegeneracy}
+On the unit sphere $\Sph^{n-1}$, the Riemannian gradient of $f|_{\Sph^{n-1}}$ is
+\begin{equation}\label{eq:rgrad}
+ g(x)=(I_n-xx^\top)\nabla f(x)=\TenA x^{m-1}-P(x)x.
+\end{equation}
+Hence $x\in\Sph^{n-1}$ is a Z-eigenvector if and only if $g(x)=0$. Given any unit vector $u\in\Sph^{n-1}$ and an orthonormal basis $Q\in\R^{n\times(n-1)}$ of $u^\perp$ ($Q^\top Q=I_{n-1}$, $Q^\top u=0$), set
+\begin{equation}\label{eq:localblocks}
+ a=\TenA u^m,\qquad b=Q^\top\TenA u^{m-1},\qquad B=Q^\top(\TenA u^{m-2})Q,\qquad H=(m-1)B-aI_{n-1}.
+\end{equation}
+Here $b=Q^\top g(u)$ gives the tangent coordinates of $g(u)$. Along any unit-speed geodesic $\gamma(t)=u\cos t+Qw\sin t$ ($\lVert w\rVert=1$), $\ddot{\gamma}(0)=-u$ is purely radial, so $\frac{\mathrm{d}^2}{\mathrm{d}t^2}f(\gamma(t))\big|_{t=0}=w^\top Hw$ holds at \emph{every} $u\in\Sph^{n-1}$, whether or not $u$ is stationary.
+
+\begin{definition}[Nondegenerate real eigendirection]\label{def:nondeg}
+A projective direction $[u]\in\RP^{n-1}$ ($u\in\Sph^{n-1}$) is a \emph{nondegenerate real eigendirection} of $\TenA$ if $g(u)=0$ and $H$ is invertible. Under $u\mapsto -u$ and $Q\mapsto QO$ ($O\in O(n-1)$), $H$ transforms into $(-1)^m O^\top HO$, so invertibility and $\sigma_{\min}(H)$ are independent of both representative sign and tangent basis.
+\end{definition}
+
+Definition~\ref{def:nondeg} places no sign condition on $\lambda=a$ and no definiteness restriction on $H$; it encompasses strict local maxima, strict local minima, saddle points, and nondegenerate zero-eigenvalue directions alike. When degeneracies or positive-dimensional zero components occur---for example, $P(x)=x_1^m$ has the $(n-2)$-dimensional zero-eigenvalue sphere $\{x\in\Sph^{n-1}:x_1=0\}$ for $n\geq 3$---a sound algorithm must return unresolved enclosures rather than falsely declaring emptiness.
+
+\section{Exact Projective Residual and Tensor Remainder Bounds}\label{sec:residual}
+\subsection{Eliminating the eigenvalue and spherical constraint}
+Around a unit center $u\in\Sph^{n-1}$ with tangent frame $Q$, introduce the gnomonic local coordinates
+\begin{equation}\label{eq:gnomonic}
+ v(z)=u+Qz,\qquad s(z)=\sqrt{1+\lVert z\rVert^2},\qquad x(z)=\frac{v(z)}{s(z)},\qquad z\in\R^{n-1},
+\end{equation}
+covering the open hemisphere $\{x\in\Sph^{n-1}:u^\top x>0\}$ with geodesic angle $\angle(u,x(z))=\arctan\lVert z\rVert$. Setting $p(z)=Q^\top\TenA v(z)^{m-1}$ and $q(z)=u^\top\TenA v(z)^{m-1}$, we define the projective residual map $F_u:\R^{n-1}\to\R^{n-1}$ by
+\begin{equation}\label{eq:Fu}
+ F_u(z)=p(z)-q(z)z.
+\end{equation}
+
+\begin{proposition}[Exact projective equivalence]\label{prop:equiv}
+A point $z\in\R^{n-1}$ satisfies $F_u(z)=0$ if and only if $x(z)$ is a real Z-eigenvector of $\TenA$, with corresponding eigenvalue
+\begin{equation}\label{eq:eigrecover}
+ \lambda=\frac{q(z)}{(1+\lVert z\rVert^2)^{(m-2)/2}}.
+\end{equation}
+Moreover, $F_u$ satisfies the metric gradient identity
+\begin{equation}\label{eq:metricgrad}
+ \nabla_z\bigl(f(x(z))\bigr)=s(z)^{-m}\left(I_{n-1}-\frac{zz^\top}{1+\lVert z\rVert^2}\right)F_u(z),
+\end{equation}
+and at the chart origin $z=0$,
+\begin{equation}\label{eq:originJH}
+ F_u(0)=b,\qquad DF_u(0)=H.
+\end{equation}
+\end{proposition}
+\begin{proof}
+In the orthogonal basis $[u,Q]$, $\TenA v(z)^{m-1}=q(z)u+Qp(z)$. Thus $F_u(z)=0$ holds if and only if $p(z)=q(z)z$, which is equivalent to $\TenA v(z)^{m-1}=q(z)(u+Qz)=q(z)v(z)$. Dividing by $s(z)^{m-1}$ yields $\TenA x(z)^{m-1}=q(z)s(z)^{-(m-2)}x(z)$, establishing \eqref{eq:eigrecover} without dividing by $\lambda$. Differentiating $f(x(z))=s(z)^{-m}\TenA v(z)^m/m$ and substituting $\TenA v(z)^m=v(z)^\top\TenA v(z)^{m-1}=q(z)+z^\top p(z)$ directly yields \eqref{eq:metricgrad}, where $I_{n-1}-zz^\top/(1+\lVert z\rVert^2)\succ 0$. Expanding to first order at $z=0$ gives \eqref{eq:originJH}.
+\end{proof}
+
+\subsection{Exact multilinear expansion and block-energy bounds}
+Let $d=m-1$, and define the homogeneous degree-$j$ contractions $C_j(z)=\TenA(\cdot,u^{d-j},(Qz)^j)$, $p_j(z)=Q^\top C_j(z)$, and $q_j(z)=u^\top C_j(z)$. Note that symmetry implies $q_j(z)=z^\top p_{j-1}(z)$ for every $1\leq j\leq d$. Expanding $v(z)=u+Qz$ by multilinearity gives the exact polynomial decomposition
+\begin{equation}\label{eq:Fexpand}
+ F_u(z)=b+Hz+R_u(z),\qquad R_u(z)=\sum_{j=2}^{d}\binom{d}{j}p_j(z)-z\sum_{j=1}^{d}\binom{d}{j}q_j(z).
+\end{equation}
+If $P_j$ and $S_j$ bound the multilinear operator norms of $p_j$ and $q_j$, respectively, then for $\lVert z\rVert\leq r$,
+\begin{equation}\label{eq:rhou}
+ \lVert R_u(z)\rVert\leq \rho_u(r)\coloneqq\sum_{j=2}^{d}\binom{d}{j}P_j r^j+\sum_{j=1}^{d}\binom{d}{j}S_j r^{j+1},\qquad \lVert DR_u(z)\rVert\leq \rho_u'(r),
+\end{equation}
+where the derivative bound follows termwise from $\lVert D(q_j(z)z)\rVert=\lVert q_j(z)I+z\nabla q_j(z)^\top\rVert\leq (j+1)S_j r^j$.
+
+\begin{lemma}[Universal remainder bound]\label{lem:univrem}
+Let $M=\lVert\TenA\rVert_F$. At every center $u\in\Sph^{n-1}$ and radius $r\geq 0$, \eqref{eq:rhou} holds with
+\begin{equation}\label{eq:univrho}
+ \rho(r)=M\bigl[(1+r)^m-1-mr\bigr],\qquad \rho'(r)=mM\bigl[(1+r)^{m-1}-1\bigr].
+\end{equation}
+\end{lemma}
+\begin{proof}
+By Cauchy--Schwarz and $Q^\top Q=I_{n-1}$, every contraction block satisfies $P_j\leq M$ and $S_j\leq M$. Substituting $P_j=S_j=M$ into \eqref{eq:rhou} with $d=m-1$ gives $M\bigl[((1+r)^d-1-dr)+r((1+r)^d-1)\bigr]=M\bigl[(1+r)^{d+1}-1-(d+1)r\bigr]=M\bigl[(1+r)^m-1-mr\bigr]$, and termwise differentiation gives $\rho'(r)$.
+\end{proof}
+
+\paragraph{Sharpened cubic decomposition ($m=3$).}
+When $m=3$, writing $T(z,z)=Q^\top\TenA(Qz)^2$ and noting $q_1(z)=b^\top z$ and $q_2(z)=z^\top Bz$, \eqref{eq:Fexpand} takes the explicit cubic form
+\begin{equation}\label{eq:cubicF}
+ F_u(z)=b+(2B-aI_{n-1})z+T(z,z)-2(b^\top z)z-(z^\top Bz)z.
+\end{equation}
+Letting $K$ denote the Frobenius norm of the restricted tangential tensor $\TenA|_{(u^\perp)^3}$ and $L_B=\lVert B\rVert$, we obtain the tightened majorant $\rho_u(r)=(K+2\lVert b\rVert)r^2+L_B r^3$. Partitioning $\TenA$ in the orthonormal basis $[u,Q]$ by the number of tangential indices ($0,1,2,3$ appearing with multiplicities $1,3,3,1$) yields the exact block-energy identity
+\begin{equation}\label{eq:blockenergy}
+ K^2=M^2-a^2-3\lVert b\rVert^2-3\lVert B\rVert_F^2,
+\end{equation}
+which evaluates $K$ directly without assembling the $(n-1)\times(n-1)\times(n-1)$ tangent tensor.
+
+\section{Local Exclusion, Uniqueness, and Root Separation}\label{sec:local}
+Let $\Ball_r=\{z\in\R^{n-1}:\lVert z\rVert\leq r\}$.
+
+\begin{theorem}[Spherical-cap exclusion and uniqueness tests]\label{thm:local}
+Let $u\in\Sph^{n-1}$ and let $\rho_u$ satisfy \eqref{eq:rhou}.
+\begin{enumerate}[label=(\alph*)]
+\item \emph{(Direct exclusion)} If $\lVert b\rVert>\lVert H\rVert r+\rho_u(r)$, then $F_u$ has no zero in $\Ball_r$.
+\item \emph{(Preconditioned exclusion)} If $H$ is invertible with $s=-H^{-1}b$, $\beta=\lVert s\rVert$, and $\eta=\lVert H^{-1}\rVert$, and if $\beta>r+\eta\rho_u(r)$, then $F_u$ has no zero in $\Ball_r$.
+\item \emph{(Contraction uniqueness)} Given an approximate inverse $C\in\R^{(n-1)\times(n-1)}$ with $e=\lVert I-CH\rVert$, $\gamma=\lVert C\rVert$, and $\beta_C=\lVert Cb\rVert$, if
+\begin{equation}\label{eq:capunique}
+ \beta_C+er+\gamma\rho_u(r)<r,\qquad e+\gamma\rho_u'(r)<1,
+\end{equation}
+then $F_u$ possesses a unique zero $z_*\in\Ball_r$, which lies in $\interior\Ball_r$ and is nondegenerate.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Part~(a) follows from $\lVert F_u(z)\rVert\geq \lVert b\rVert-\lVert H\rVert r-\rho_u(r)>0$. For~(b), any zero satisfies $z=s-H^{-1}R_u(z)$, so $\beta\leq r+\eta\rho_u(r)$. For~(c), $e\leq e+\gamma\rho_u'(r)<1$ implies $CH$ is invertible, hence both $C$ and $H$ are invertible. Thus $\Psi_C(z)\coloneqq z-CF_u(z)=-Cb+(I-CH)z-CR_u(z)$ has the exact same fixed points as zeros of $F_u$, maps $\Ball_r$ into $\interior\Ball_r$, and has Lipschitz constant at most $e+\gamma\rho_u'(r)<1$. Banach's fixed-point theorem yields uniqueness, and invertibility of $I-D\Psi_C(z_*)=CDF_u(z_*)$ yields nondegeneracy.
+\end{proof}
+
+\paragraph{Exact rational Krawczyk verification on hyperrectangles.}
+For exact rational implementation on an axis-aligned box $B\subset\R^{n-1}$ with midpoint $c$, let $F$ denote the local polynomial system, $[J(B)]$ an interval matrix enclosing $\{DF(z):z\in B\}$, and $C\in\mathbb{Q}^{(n-1)\times(n-1)}$ a preconditioner. The interval Krawczyk operator \cite{breiding2023,duff2024} is
+\begin{equation}\label{eq:krawczyk}
+ \Kraw(B)=c-C[F(c)]+\bigl(I-C[J(B)]\bigr)(B-c).
+\end{equation}
+Whenever
+\begin{equation}\label{eq:krawcond}
+ \Kraw(B)\subset\interior B,\qquad \sup_{J\in[J(B)]}\lVert I-CJ\rVert_\infty<1,
+\end{equation}
+both $C$ and every $J\in[J(B)]$ are nonsingular, and $B$ contains a unique root $z_*\in\interior B$ of $F$. Conversely, if $0\notin[F_i(B)]$ for any component $i$, then $B$ contains no root.
+
+\paragraph{Deflation-free angular root separation ($m=3$).}
+At an exact nondegenerate cubic eigendirection $u$ ($b=0$), any distinct eigendirection $[x]$ with projective angle $\theta\in(0,\pi/2)$ corresponds to $z\neq 0$ with $t=\tan\theta=\lVert z\rVert>0$ and $Hz+T(z,z)-(z^\top Bz)z=0$, whence $\sigma_{\min}(H)\leq Kt+L_B t^2$. Solving this quadratic inequality (and noting $\pi/2>\arctan r_*$ for orthogonal directions) shows that when $(K,L_B)\neq(0,0)$, every other real eigendirection of $\TenA$ satisfies the global angular separation
+\begin{equation}\label{eq:sep}
+ \theta\geq\arctan r_*,\qquad r_*=\frac{2\sigma_{\min}(H)}{K+\sqrt{K^2+4L_B\sigma_{\min}(H)}}.
+\end{equation}
+
+\section{Global Real-Projective Atlas and Completeness}\label{sec:global}
+\subsection{Projective covering atlas and cross-chart deduplication}
+For each $j\in\{1,\dots,n\}$, fix $v_j=1$ and let the remaining $n-1$ coordinates vary over $[-1,1]^{n-1}$. Scaling any nonzero vector $x\in\R^n$ by an entry of largest magnitude places $[x]$ in at least one of these $n$ closed cubes, covering $\RP^{n-1}$. On chart $j$, the scaled projective stationarity system reads
+\begin{equation}\label{eq:fixedchart}
+ \widetilde{G}_{j,i}(v)=\partial_i P(v)-v_i\partial_j P(v)=m\bigl((\TenA v^{m-1})_i-v_i(\TenA v^{m-1})_j\bigr)=0,\qquad i\neq j,
+\end{equation}
+which preserves rational coefficients, all zeros in $\{x_j\neq 0\}$, and root simplicity (since $\widetilde{G}_j$ differs from $F_{u_*}$ near a root $v_*$ by a locally invertible linear transformation).
+
+To handle roots lying near subdivision facets or chart boundaries without missing or splitting roots, uniqueness is tested on the concentrically enlarged box $\widetilde{B}=c+2(B-c)$ (defined across all of $\R^{n-1}$ in chart $j$). Once $\widetilde{B}$ passes \eqref{eq:krawcond}, $B\subset\widetilde{B}$ is certified as covered, and iterative Krawczyk intersection $I_{t+1}=I_t\cap\Kraw(I_t)$ starting from $I_0=\widetilde{B}$ produces an arbitrarily tight inner enclosure $I\subset\widetilde{B}$ of the unique root. Two certified roots in charts $j$ and $\ell$ represent the same projective direction whenever the projective coordinate image of $I^{(j)}$ into chart $\ell$ lies inside $U^{(\ell)}$; distinctness is certified whenever the scale- and sign-invariant rank-one projector enclosures
+\begin{equation}\label{eq:projector}
+ \Pi(v)=\frac{vv^\top}{v^\top v}
+\end{equation}
+are disjoint in at least one matrix entry.
+
+\subsection{Algorithm~1 and finite termination}
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.94\linewidth}\small
+\textbf{Algorithm 1: PRISM General Real-Projective Atlas Subdivision}\\[3pt]
+\textbf{Input:} Symmetric tensor $\TenA\in\Sym^m(\R^n)$; convergent rigorous interval arithmetic; optional candidate seeds.\\
+\textbf{Output:} Complete set of isolated real eigendirections with replayable covering certificate, or \texttt{UNRESOLVED}.
+\begin{enumerate}[label=\arabic*.]
+\item Initialize charts $j=1,\dots,n$ with $v_j=1$, root boxes $[-1,1]^{n-1}$ in queue $\mathcal{Q}$, and empty root bank $\mathcal{R}$.
+\item While $\mathcal{Q}$ is nonempty (within resource budget): pop box $B$ in chart $j$.
+  \begin{enumerate}[label=\alph*.]
+  \item If $B\subseteq U$ for an already certified outer uniqueness region $(j,U)\in\mathcal{R}$, record covered leaf.
+  \item Else if interval evaluation of \eqref{eq:fixedchart} or Theorem~\ref{thm:local}(a)--(b) excludes zeros on $B$, record excluded leaf.
+  \item Else if enlarged region $\widetilde{B}=c+2(B-c)$ satisfies \eqref{eq:krawcond} (or $\Ball_{2r}$ satisfies \eqref{eq:capunique}), contract an inner enclosure $I\subset\widetilde{B}$, append $(j,\widetilde{B},I)$ to $\mathcal{R}$, and record covered leaf.
+  \item Else bisect the longest edge of $B$ and push both child boxes to $\mathcal{Q}$.
+  \end{enumerate}
+\item Refine inner enclosures $I$; merge cross-chart duplicates via $I^{(j)}\mapsto U^{(\ell)}$ containment; certify pairwise distinctness of class representatives via disjointness of $[\Pi(I)]$ in \eqref{eq:projector}.
+\item Return \texttt{COMPLETE} with distinct root enclosures and covering trees (or \texttt{UNRESOLVED} if budget is reached).
+\end{enumerate}
+\end{minipage}}
+\end{figure}
+
+\begin{theorem}[Completeness and finite termination]\label{thm:complete}
+Suppose every real Z-eigendirection of $\TenA\in\Sym^m(\R^n)$ is nondegenerate. If Algorithm~1 employs longest-edge bisection, convergent rigorous interval enclosures, preconditioners satisfying the asymptotic accuracy condition $\lVert I-C\,DF(c)\rVert_\infty\to 0$ as $\operatorname{diam}(B)\to 0$ near simple zeros (for instance, exact rational inverses $C=DF(c)^{-1}$), and iterative inner-box refinement, then it terminates in finitely many steps and outputs a set of certified regions in bijection with all real projective Z-eigendirections of $\TenA$.
+\end{theorem}
+\begin{proof}
+Every $[x]\in\RP^{n-1}$ belongs to at least one initial cube, and leaves are discarded solely through rigorous exclusion or containment inside a certified uniqueness box, so no real eigendirection can be missed. Suppose toward a contradiction that subdivision never terminates. By K\"onig's lemma, some chart contains an infinite nested sequence of boxes $B_t$ with $\operatorname{diam}(B_t)\to 0$, converging to a point $v_*\in[-1,1]^{n-1}$ representing $[u_*]\in\RP^{n-1}$.
+
+If $g(u_*)\neq 0$, then $\widetilde{G}_j(v_*)\neq 0$, so convergent interval evaluation excludes $B_t$ for all sufficiently large $t$, a contradiction. If $g(u_*)=0$, nondegeneracy implies $D\widetilde{G}_j(v_*)$ is invertible. Longest-edge bisection maintains aspect ratio at most $2$ across coordinates of $B_t$; hence on $\widetilde{B}_t=c_t+2(B_t-c_t)$ with half-widths $2w_t$ ($w_{\max}/w_{\min}\leq 2$) and $\lVert v_*-c_t\rVert_\infty\leq w_t$, Taylor expansion with $\lVert I-C_t D\widetilde{G}_j(c_t)\rVert_\infty\to 0$ gives $\bigl|(c_t-C_t\widetilde{G}_j(c_t)-c_t)_i\bigr|\leq w_{t,i}+o(\lVert w_t\rVert_\infty)<2w_{t,i}$ and $\lVert I-C_t[J(\widetilde{B}_t)]\rVert_\infty=o(1)<1$ for large $t$. Thus \eqref{eq:krawcond} holds on $\widetilde{B}_t$, contradicting infinite splitting.
+
+Nondegenerate zeros are isolated in compact $\RP^{n-1}$, so $\mathcal{R}$ is finite. Because \eqref{eq:krawcond} forces each true root into the open interior $\interior U^{(\ell)}$, contracting $I^{(j)}$ toward the point root guarantees finite-step cross-chart containment for identical directions and disjointness of continuous rank-one projectors \eqref{eq:projector} for distinct directions.
+\end{proof}
+
+\section{Exact Distance to Real Eigendegeneracy and Certification Scale}\label{sec:cond}
+\subsection{Closed-form Frobenius distance to the real degenerate locus}
+For a fixed unit vector $u\in\Sph^{n-1}$, define the directional and global real eigendegeneracy loci in $\Sym^m(\R^n)$ by
+\begin{equation}\label{eq:sigma}
+ \Sigma_u=\bigl\{\TenB\in\Sym^m(\R^n):g_{\TenB}(u)=0,\ \det H_{\TenB}(u)=0\bigr\},\qquad \Sigma_{\R}=\bigcup_{u\in\Sph^{n-1}}\Sigma_u.
+\end{equation}
+
+\begin{theorem}[Exact distance to real eigendegeneracy]\label{thm:dist}
+For every $\TenA\in\Sym^m(\R^n)$ ($m\geq 3$, $n\geq 2$) and every $u\in\Sph^{n-1}$,
+\begin{equation}\label{eq:distu}
+ \dist_F(\TenA,\Sigma_u)^2=m\lVert g_{\TenA}(u)\rVert^2+\frac{m}{3m-2}\,\sigma_{\min}\bigl(H_{\TenA}(u)\bigr)^2.
+\end{equation}
+Consequently, $\Sigma_{\R}$ is closed, and $\Delta(\TenA)\coloneqq\dist_F(\TenA,\Sigma_{\R})$ satisfies
+\begin{equation}\label{eq:distglobal}
+ \Delta(\TenA)^2=\min_{u\in\Sph^{n-1}}\left[m\lVert g_{\TenA}(u)\rVert^2+\frac{m}{3m-2}\,\sigma_{\min}\bigl(H_{\TenA}(u)\bigr)^2\right].
+\end{equation}
+\end{theorem}
+\begin{proof}
+By orthogonal invariance of $\lVert\cdot\rVert_F$, take $u=e_1$ and $Q=[e_2,\dots,e_n]$. Decomposing a symmetric perturbation $\TenE\in\Sym^m(\R^n)$ by the number of tangential indices ($0,1,2,\geq 3$) with blocks $\delta a\in\R$, $\delta b\in\R^{n-1}$, and $\delta B\in\Sym^2(\R^{n-1})$ gives
+\begin{equation}\label{eq:Edecomp}
+ \lVert\TenE\rVert_F^2=(\delta a)^2+m\lVert\delta b\rVert^2+\binom{m}{2}\lVert\delta B\rVert_F^2+\lVert\TenE_{\geq 3}\rVert_F^2.
+\end{equation}
+Achieving $g_{\TenA+\TenE}(u)=0$ requires $\delta b=-b$ at Frobenius cost $m\lVert b\rVert^2=m\lVert g_{\TenA}(u)\rVert^2$, while $\TenE_{\geq 3}=0$ is optimal since higher tangential blocks affect neither $g(u)$ nor $H(u)$. Singularity of $H_{\TenA+\TenE}(u)=H+(m-1)\delta B-\delta a\,I_{n-1}$ holds if and only if $(m-1)\delta Bw=(\delta a\,I-H)w$ for some unit vector $w\in\Sph^{n-2}$. Writing $Hw=tw+h_\perp$ with $t=w^\top Hw$ and $h_\perp\perp w$, completing $w$ to an orthonormal basis of $\R^{n-1}$ shows that the minimum-norm symmetric matrix $\delta B$ satisfying this linear constraint has
+\[
+ \lVert\delta B\rVert_F^2=\frac{(\delta a-t)^2+2\lVert h_\perp\rVert^2}{(m-1)^2},
+\]
+where the factor $2$ accounts for symmetry of off-diagonal entries in the first row and column. Setting $c=\binom{m}{2}/(m-1)^2=m/[2(m-1)]$ and minimizing $(\delta a)^2+c(\delta a-t)^2+2c\lVert h_\perp\rVert^2$ over $\delta a\in\R$ yields $\delta a=mt/(3m-2)$ and minimum value
+\[
+ \frac{m}{3m-2}t^2+\frac{m}{m-1}\lVert h_\perp\rVert^2\geq\frac{m}{3m-2}\bigl(t^2+\lVert h_\perp\rVert^2\bigr)=\frac{m}{3m-2}\lVert Hw\rVert^2\geq\frac{m}{3m-2}\sigma_{\min}(H)^2,
+\]
+since $3m-2>m-1$ for all $m\geq 3$. Choosing $w$ to be a unit eigenvector of symmetric $H$ with $|t|=\sigma_{\min}(H)$ gives $h_\perp=0$ and attains equality via the explicit symmetric perturbation $\delta b=-b$, $\delta a=mt/(3m-2)$, $\delta B=-\frac{2t}{3m-2}ww^\top$, and $\TenE_{\geq 3}=0$. Continuity on compact $\Sph^{n-1}$ yields \eqref{eq:distglobal}.
+\end{proof}
+
+In particular, for cubic tensors ($m=3$), $\dist_F(\TenA,\Sigma_u)^2=3\lVert g(u)\rVert^2+\frac{3}{7}\sigma_{\min}(H(u))^2$. By \eqref{eq:distglobal}, $\Delta(\TenA)>0$ if and only if all real eigendirections of $\TenA$ are nondegenerate. Along any segment $\TenA+\tau\TenE$ ($\tau\in[0,1]$) with $\lVert\TenE\rVert_F<\Delta(\TenA)$, compactness and the implicit function theorem preserve both the total number of real projective eigendirections and the Riemannian Hessian inertia of every continuously tracked oriented eigenvector.
+
+\subsection{Uniform condition-governed certification radius}
+Define the scale-invariant real-spectral condition number $\kappa(\TenA)=\lVert\TenA\rVert_F/\Delta(\TenA)$ for $\Delta(\TenA)>0$. Evaluating \eqref{eq:distglobal} at a global spherical maximizer of $|P|$ shows $\Delta(\TenA)\leq\sqrt{m^3/(3m-2)}\,\lVert\TenA\rVert_F$, so $\kappa(\TenA)\geq\sqrt{(3m-2)/m^3}>0$ holds universally. Set $L_m=m(m-1)2^{m-3}$; for $s\in[0,1]$, Lemma~\ref{lem:univrem} implies $\rho(s)\leq L_m Ms^2$, $\rho'(s)\leq 2L_m Ms$, and $\lVert H\rVert\leq mM$, where $M=\lVert\TenA\rVert_F$.
+
+\begin{theorem}[Uniform certification radius]\label{thm:scale}
+Assume $\Delta=\Delta(\TenA)>0$, and define
+\begin{equation}\label{eq:r0}
+ r_0=\min\left\{\frac{1}{2},\ \frac{\Delta}{2\sqrt{2m}(m+L_m)M},\ \frac{\Delta}{16L_m M}\right\}.
+\end{equation}
+For every center $u\in\Sph^{n-1}$ and every $0<r\leq r_0$, either Theorem~\ref{thm:local}(a)--(b) certifies that $\Ball_r$ contains no zero of $F_u$, or Theorem~\ref{thm:local}(c) (with $C=H^{-1}$) certifies that $\Ball_{2r}$ contains a unique zero of $F_u$.
+\end{theorem}
+\begin{proof}
+Let $\alpha=m/(3m-2)$ and $\mu=\sigma_{\min}(H)$. By \eqref{eq:distglobal}, $m\lVert b\rVert^2+\alpha\mu^2\geq\Delta^2$. If $\lVert b\rVert\geq\Delta/\sqrt{2m}$, then $\lVert H\rVert r+\rho(r)\leq(m+L_m)Mr\leq\Delta/(2\sqrt{2m})<\lVert b\rVert$, so direct exclusion holds on $\Ball_r$. Otherwise $\alpha\mu^2>\Delta^2/2$; since $2\alpha=2m/(3m-2)<1$ for $m\geq 3$, we have $\mu>\Delta/\sqrt{2\alpha}>\Delta$ and $\eta=\mu^{-1}<\Delta^{-1}$. By \eqref{eq:r0}, $\eta\rho(r)\leq r/16$, $\eta\rho(2r)\leq r/4$, and $\eta\rho'(2r)\leq 1/4<1$. If $\beta=\lVert H^{-1}b\rVert>3r/2$, then $\beta>17r/16\geq r+\eta\rho(r)$ excludes $\Ball_r$; if $\beta\leq 3r/2$, then $\beta+\eta\rho(2r)\leq 7r/4<2r$ certifies uniqueness on $\Ball_{2r}$.
+\end{proof}
+
+Because a fixed-chart subbox of coordinate half-width $h\leq 1/(2\sqrt{n-1})$ encloses a tangent-space ball of radius at most $2\sqrt{n-1}\,h$, Theorem~\ref{thm:scale} implies that global covering requires at most
+\begin{equation}\label{eq:coverbound}
+ N_{\mathrm{cover}}=O\Bigl(n\bigl[C_m\sqrt{n}\,\kappa(\TenA)\bigr]^{n-1}\Bigr)
+\end{equation}
+region evaluations, where $C_m$ depends only on $m$. Equation~\eqref{eq:coverbound} demonstrates that while $\kappa(\TenA)$ governs local resolution polynomially, escaping exponential growth in the ambient dimension $n$ requires reducing the effective search dimension.
+
+\section{Dimension-Free Implicit Fiber Reduction}\label{sec:reduction}
+\subsection{Radial--active cubic tensors under full-rank dense perturbations}
+Partition $X=(x_0,y,\xi)\in\R\times\R^k\times\R^{n-k-1}=\R^n$ with indices $0,\dots,n-1$, and consider the perturbed radial--active cubic family
+\begin{equation}\label{eq:model}
+ P(X)=\TenA X^3=x_0\lVert X\rVert^2+C(y)+\TenE X^3,\qquad \lVert\TenE\rVert_F\leq\varepsilon,
+\end{equation}
+where $C(y)$ is an arbitrary homogeneous cubic polynomial in $k$ active variables with $|C(y)|\leq\Gamma\lVert y\rVert^3$, and $\TenE\in\Sym^3(\R^n)$ is an \emph{arbitrary} dense symmetric perturbation. A general leading term $hx_0\lVert X\rVert^2$ ($h>0$) reduces to \eqref{eq:model} upon dividing by $h$.
+
+\begin{proposition}[Full multilinear rank]\label{prop:fullrank}
+Whenever $\varepsilon<1/3$, every mode unfolding of $\TenA$ in \eqref{eq:model} has full row rank $n$.
+\end{proposition}
+\begin{proof}
+In the mode-$1$ unfolding of $\TenA$, the $n\times n$ submatrix indexed by mode-$(2,3)$ column pairs $(0,j)$ for $0\leq j\leq n-1$ equals $\diag(1,1/3,\dots,1/3)+E_0$, because $C(y)$ is independent of $x_0$ and $\lVert E_0\rVert\leq\lVert\TenE\rVert_F\leq\varepsilon$. By Weyl's inequality, its smallest singular value is at least $1/3-\varepsilon>0$. Symmetry yields full rank across all three modes.
+\end{proof}
+
+Proposition~\ref{prop:fullrank} confirms that \eqref{eq:model} cannot be reduced by linear Tucker truncation \cite{jiang2017}: all $n$ coordinates participate nontrivially in $\TenA$.
+
+\subsection{Single-chart localization and exact block stationarity}
+On $\Sph^{n-1}$, $P(X)$ coincides with $q(X)=x_0+C(y)+\TenE X^3$, whose spherical stationarity condition $\nabla q(X)=\nu X$ has $0$-th coordinate $1+3(\TenE X^2)_0=\nu x_0$. For $\varepsilon<1/3$, $1+3(\TenE X^2)_0\geq 1-3\varepsilon>0$, forcing $x_0\neq 0$ at every real eigendirection; furthermore, $|\nu|=|x_0+3C(y)+3\TenE X^3|\leq 1+3\Gamma+3\varepsilon$. Passing to the single projective chart $v=(1,z,w)=X/x_0\in\{1\}\times\R^k\times\R^{n-k-1}$ ($x_0>0$) confines all real eigendirections strictly inside the $k$-dimensional cube $[-B_*,B_*]^k$ with
+\begin{equation}\label{eq:Bstar}
+ \lVert z\rVert<B_*\coloneqq\frac{1+3\Gamma+3\varepsilon}{1-3\varepsilon}.
+\end{equation}
+
+Setting $S=1+\lVert z\rVert^2+\lVert w\rVert^2$, $p=\TenE v^2=(p_0,p_z,p_w)$, and $D=S+3p_0\geq(1-3\varepsilon)S>0$, the projective equations $\partial_i P(v)-v_i\partial_0 P(v)=0$ ($i\geq 1$) simplify---via exact cancellation of the $2v_0 v_i$ radial derivatives---to the coupled system
+\begin{equation}\label{eq:blocksys}
+ F_z(z,w)=\nabla C(z)-Dz+3p_z=0,\qquad F_w(z,w)=-Dw+3p_w=0.
+\end{equation}
+Thus $F_w(z,w)=0$ is equivalent to the fixed-point equation $w=T_z(w)\coloneqq\frac{3p_w}{S+3p_0}$.
+
+\subsection{Global implicit fiber theorem and exact spectral bijection}
+\begin{theorem}[Dimension-free global implicit fiber]\label{thm:fiber}
+Suppose $0\leq\varepsilon\leq 3/40=0.075$ (in particular, whenever $0\leq\varepsilon\leq 1/24$). Then for every $z\in\R^k$, the equation $F_w(z,w)=0$ admits a unique solution $w=\phi(z)$ in all of $\R^{n-k-1}$. The map $\phi:\R^k\to\R^{n-k-1}$ is smooth and satisfies the dimension-free bounds
+\begin{equation}\label{eq:phibounds}
+ \lVert\phi(z)\rVert\leq r_f\coloneqq\frac{3\varepsilon}{1-3\varepsilon},\qquad \lVert D\phi(z)\rVert\leq \frac{L_z/\sqrt{1+\lVert z\rVert^2}}{1-L_w/\sqrt{1+\lVert z\rVert^2}}\leq d_f\coloneqq\frac{L_z}{1-L_w},
+\end{equation}
+where
+\begin{equation}\label{eq:LwLz}
+ L_w=\frac{6\varepsilon}{(1-3\varepsilon)^3}<1,\qquad L_z=\frac{12\varepsilon}{(1-3\varepsilon)^2}.
+\end{equation}
+Moreover, when $0\leq\varepsilon\leq 1/24$, $T_z$ is a uniform contraction on the entire space $\R^{n-k-1}$ with global Lipschitz constant $L_f=L_z\leq 32/49<1$ and $L_w\leq 128/343$.
+\end{theorem}
+\begin{proof}
+For every $(z,w)\in\R^k\times\R^{n-k-1}$, $\lVert 3p_w\rVert\leq 3\varepsilon S$ and $D\geq(1-3\varepsilon)S$, so $T_z(\R^{n-k-1})\subseteq\Ball_{r_f}\coloneqq\{w\in\R^{n-k-1}:\lVert w\rVert\leq r_f\}$. Every fixed point of $T_z$ in $\R^{n-k-1}$ must therefore lie in the invariant closed ball $\Ball_{r_f}$.
+
+Write $N=3p_w$, so $\lVert DN\rVert\leq 6\varepsilon\sqrt{S}$. With respect to the combined variables $(z,w)$, $\lVert DD\rVert\leq 2(1+3\varepsilon)\sqrt{S}$, so the quotient rule gives
+\begin{equation}\label{eq:DTglobal}
+ \lVert DT(z,w)\rVert\leq\frac{6\varepsilon}{(1-3\varepsilon)\sqrt{S}}+\frac{3\varepsilon S\cdot 2(1+3\varepsilon)\sqrt{S}}{(1-3\varepsilon)^2 S^2}=\frac{12\varepsilon}{(1-3\varepsilon)^2\sqrt{S}}=\frac{L_z}{\sqrt{S}},
+\end{equation}
+which already bounds $\lVert D_z T\rVert\leq L_z/\sqrt{S}$ everywhere and gives $\lVert DT\rVert\leq 32/49<1$ globally when $\varepsilon\leq 1/24$. Restricting $w$ to $\Ball_{r_f}$, we sharpen $\lVert\nabla_w S\rVert=2\lVert w\rVert\leq 2r_f$, yielding $\lVert D_w D\rVert\leq 2r_f+6\varepsilon\sqrt{S}$ and hence
+\[
+ \lVert D_w T_z(w)\rVert\leq\frac{6\varepsilon}{(1-3\varepsilon)\sqrt{S}}+\frac{3\varepsilon S(2r_f+6\varepsilon\sqrt{S})}{(1-3\varepsilon)^2 S^2}=\frac{6\varepsilon}{(1-3\varepsilon)^2\sqrt{S}}+\frac{18\varepsilon^2}{(1-3\varepsilon)^3 S}\leq\frac{L_w}{\sqrt{S}},
+\]
+since $\sqrt{S}\geq 1$. For $\varepsilon\leq 3/40$, $L_w=\frac{18/40}{(31/40)^3}=\frac{28800}{29791}<1$, so $T_z:\Ball_{r_f}\to\Ball_{r_f}$ is a strict contraction with a unique fixed point $\phi(z)$ in $\Ball_{r_f}$ (and hence in $\R^{n-k-1}$). By the implicit function theorem, $D\phi(z)=(I-D_w T)^{-1}D_z T$, and $\sqrt{S}\geq\sqrt{1+\lVert z\rVert^2}$ yields \eqref{eq:phibounds}.
+\end{proof}
+
+\begin{theorem}[Exact reduced completeness and nondegeneracy correspondence]\label{thm:bijection}
+Under the hypotheses of Theorem~\ref{thm:fiber}, define the $k$-dimensional reduced residual $R(z)=F_z(z,\phi(z))$. The mapping
+\begin{equation}\label{eq:lift}
+ z\longmapsto x(z)=\frac{(1,z,\phi(z))}{\sqrt{1+\lVert z\rVert^2+\lVert\phi(z)\rVert^2}}
+\end{equation}
+defines a bijection between all real roots of $R(z)=0$ (all of which lie in $(-B_*,B_*)^k$) and all real projective Z-eigendirections of $\TenA$, with eigenvalues $\lambda=P(x(z))$. Furthermore, $[x(z_*)]$ is a nondegenerate real eigendirection of $\TenA$ if and only if $DR(z_*)\in\R^{k\times k}$ is invertible.
+\end{theorem}
+\begin{proof}
+Because $x_0\neq 0$ for all real eigendirections and $F_w(z,w)=0\iff w=\phi(z)$ globally, the solutions of \eqref{eq:blocksys} are precisely $\{(z,\phi(z)):R(z)=0\}$, and positivity of $x_0(z)>0$ makes \eqref{eq:lift} bijective onto real projective eigendirections. Along the fiber $w=\phi(z)$, $w-T_z(w)=0$ eliminates the product-rule derivative of $D$ in $F_w=-D(w-T_z(w))$, leaving
+\begin{equation}\label{eq:DwFw}
+ D_w F_w\bigl(z,\phi(z)\bigr)=-D\bigl(z,\phi(z)\bigr)\bigl(I-D_w T_z(\phi(z))\bigr),
+\end{equation}
+which is invertible since $\lVert D_w T_z\rVert\leq L_w<1$. Differentiating $F_w(z,\phi(z))=0$ identifies $DR(z)=D_z F_z-D_w F_z(D_w F_w)^{-1}D_z F_w$ as the Schur complement of $D_w F_w$ in $D_{(z,w)}(F_z,F_w)$, so full Jacobian invertibility (and hence spherical nondegeneracy) holds if and only if $DR(z_*)$ is invertible.
+\end{proof}
+
+\subsection{Reusable perturbation-family enclosures and the Goldilocks window}\label{sec:family}
+Decompose $R(z)=R_0(z)+h(z)$, where $R_0(z)=\nabla C(z)-(1+\lVert z\rVert^2)z$ is the unperturbed $k$-variable polynomial residual and $h(z)=-\lVert\phi(z)\rVert^2 z+3(p_z-p_0 z)$. On any box $B_{\mathrm{box}}\subset[-B_*,B_*]^k$ with $\underline{s}=\inf_{z\in B_{\mathrm{box}}}\sqrt{1+\lVert z\rVert^2}$, $B=\sup_{z\in B_{\mathrm{box}}}\lVert z\rVert$, $U=1+B^2+r_f^2$, and local derivative bound $d_{\mathrm{loc}}=(L_z/\underline{s})/(1-L_w/\underline{s})$, noting $\lVert[-z,I_k,0]\rVert=\sqrt{1+\lVert z\rVert^2}\leq\sqrt{1+B^2}$, $\lVert v(z)\rVert\leq\sqrt{U}$, and $\lVert Dv(z)\rVert=\sqrt{1+\lVert D\phi(z)\rVert^2}\leq\sqrt{1+d_{\mathrm{loc}}^2}$ yields the uniform perturbation bounds
+\begin{align}
+ \lVert h(z)\rVert &\leq e_0\coloneqq r_f^2 B+3\varepsilon U\sqrt{1+B^2},\label{eq:e0}\\
+ \lVert Dh(z)\rVert &\leq e_1\coloneqq r_f^2+2r_f B d_{\mathrm{loc}}+6\varepsilon\sqrt{U}\sqrt{1+d_{\mathrm{loc}}^2}\sqrt{1+B^2}+3\varepsilon U.\label{eq:e1}
+\end{align}
+(Replacing $\sqrt{1+B^2}$, $\sqrt{U}$, $\sqrt{1+d_{\mathrm{loc}}^2}$ by $1+B$, $1+B+r_f$, $1+d_f$ recovers the simpler polynomial-rational upper bounds.) Because $|h_i(z)|\leq\lVert h(z)\rVert\leq e_0$ and $|(Dh(z))_{ij}|\leq\lVert Dh(z)\rVert\leq e_1$, inflating each component of $[R_0(B_{\mathrm{box}})]$ by $[-e_0,e_0]$ and each entry of $[DR_0(B_{\mathrm{box}})]$ by $[-e_1,e_1]$ encloses \emph{every} perturbed tensor satisfying \eqref{eq:model} across \emph{all} dimensions $n\geq k+1$ simultaneously.
+
+\begin{remark}[Goldilocks radius window for uniform family certification]\label{rem:window}
+Unlike single-tensor intervals, the tube inflation $[-e_0,e_0]$ does not vanish as $\operatorname{diam}(B_{\mathrm{box}})\to 0$. In \eqref{eq:krawczyk}, $-C[-e_0,e_0]$ contributes a constant half-width $\alpha_0=\lVert C\rVert_\infty e_0>0$, so $\Kraw(B_{\mathrm{box}})\subset\interior B_{\mathrm{box}}$ holds around an unperturbed root $z_0$ if and only if the box half-width $r$ satisfies a quadratic condition $\alpha_2 r^2-(1-\alpha_1)r+\alpha_0<0$, defining an admissible window $r\in(r_-(\varepsilon),r_+(\varepsilon))$ whenever $(1-\alpha_1)^2>4\alpha_2\alpha_0$. Centering seed candidate boxes at approximate roots of $R_0(z)=0$ directly targets this admissible window before covering the complement by bisection.
+\end{remark}
+
+\subsection{Integrated PRISM solver, error propagation, and odd higher orders}
+When a verified radial--active decomposition \eqref{eq:model} with $\varepsilon\leq 3/40$ is present, PRISM certifies $R(z)=0$ on $[-B_*,B_*]^k$ and recovers each high-dimensional eigenpair by fixed-point contraction $w^{(t+1)}=T_z(w^{(t)})$, matrix contraction $W^{(t+1)}=D_z T+D_w T\,W^{(t)}$ for $D\phi(z)$, and $k\times k$ Newton refinement; otherwise PRISM invokes Algorithm~1 (with finite termination guaranteed whenever $\Delta(\TenA)>0$). If $\widehat{z}$ lies within Euclidean distance $\delta$ of a certified root $z_*$ and $\widehat{w}$ has a posteriori fiber residual $e_f=\lVert\widehat{w}-T_{\widehat{z}}(\widehat{w})\rVert/(1-L_w)$, the normalized unit approximation $\widehat{x}$ satisfies the rigorous error bound
+\begin{equation}\label{eq:errprop}
+ \lVert x_*-\widehat{x}\rVert\leq\sqrt{\delta^2+(d_f\delta+e_f)^2},\qquad |P(x_*)-P(\widehat{x})|\leq m\lVert\TenA\rVert_F\lVert x_*-\widehat{x}\rVert.
+\end{equation}
+With fixed active dimension $k$ and $K_{\R}$ real eigendirections, numerical representative recovery requires only $O(K_{\R}JI\,n^3)$ operations for $J$ Newton steps and $I$ fiber contractions---linear in the dense tensor size $n^3$. As proved in Appendix~\ref{app:odd}, the global implicit fiber theorem extends to every odd order $m=2p+1\geq 3$ for $P(X)=x_0\lVert X\rVert^{m-1}+C_m(y)+\TenE X^m$ whenever $\lVert\TenE\rVert_F\leq\frac{1}{4m(m-1)}$.
+
+\section{Computational Experiments and Computer-Assisted Theorems}\label{sec:exp}
+All benchmarks were executed reproducibly via \texttt{reproduce\_all.py} (using the \texttt{prism} package) in Python~3.13.11 and NumPy~2.4.0 on a single CPU thread (\texttt{OMP\_NUM\_THREADS=1}, \texttt{OPENBLAS\_\allowbreak NUM\_\allowbreak THREADS=1}) on a 12th Gen Intel Core i7-12700H processor under Windows~11 (64-bit). All covering trees, Krawczyk uniqueness tests, cross-chart inclusions, and rank-one projector separations use exact rational arithmetic (\texttt{fractions.Fraction}), and every generated certificate is verified by an independent replay pass that re-evaluates all leaf inequalities from scratch.
+
+\subsection{General real-projective atlas benchmarks}
+Consider first the three-variable cubic family $P_c(x)=x_1(x_1^2+x_2^2+x_3^2)+c(x_2^3+x_3^3)$. Because $\partial_1 P_c(0,x_2,x_3)=x_2^2+x_3^2=1\neq 0$ on $\Sph^2$, all real eigendirections satisfy $x_1\neq 0$; in affine coordinates $(1,z_1,z_2)$, \eqref{eq:fixedchart} becomes $z_i\bigl[3cz_i-(1+z_1^2+z_2^2)\bigr]=0$, so any $s\in\{1,2\}$ nonzero coordinates share a positive root of $st^2-3ct+1=0$, yielding $1$, $5$, and $7$ real directions at $c=1/10$, $4/5$, and $11/10$. Together with odd/even diagonal power sums and the zero-eigenvalue benchmark $3x_1 x_2^2$ (whose direction $(1,0)$ has $\lambda=0$ and nondegenerate Riemannian Hessian $H=2$), Table~\ref{tab:general} confirms exact agreement between analytic counts and PRISM's certified outputs across all nine benchmarks. On singular isolated ($8x_1^3+12x_1 x_2^2$, where $\widetilde{G}_{1,2}(1,z)=-12z^3$) and positive-dimensional ($P(x)=x_1^3$ in $\R^3$) test cases, Algorithm~1 safely halts at its budget and returns \texttt{UNRESOLVED} without false exclusion.
+
+\begin{table}[htbp]
+\centering\small
+\caption{General real-projective atlas certification (Algorithm~1) across orders $m\in\{3,4,5\}$. Every instance achieves \texttt{COMPLETE} status and passes independent rational certificate replay.}\label{tab:general}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+Polynomial $P(x)$ & Order $m$ & Dim.\ $n$ & Analytic $K_{\R}$ & Certified $K_{\R}$ & Boxes & Time (s) \\
+\midrule
+$P_{1/10}(x)$ & 3 & 3 & 1 & 1 & 57 & 0.0518 \\
+$P_{4/5}(x)$ & 3 & 3 & 5 & 5 & 307 & 0.2135 \\
+$P_{11/10}(x)$ & 3 & 3 & 7 & 7 & 355 & 0.2213 \\
+$\sum_{i=1}^3 x_i^3$ & 3 & 3 & 7 & 7 & 273 & 0.1108 \\
+$\sum_{i=1}^4 x_i^3$ & 3 & 4 & 15 & 15 & 1556 & 1.0481 \\
+$\sum_{i=1}^2 x_i^4$ & 4 & 2 & 4 & 4 & 46 & 0.0160 \\
+$\sum_{i=1}^3 x_i^4$ & 4 & 3 & 13 & 13 & 549 & 0.3079 \\
+$\sum_{i=1}^2 x_i^5$ & 5 & 2 & 3 & 3 & 34 & 0.0104 \\
+$3x_1 x_2^2$ & 3 & 2 & 3 & 3 & 18 & 0.0072 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Uniform perturbation-family certificates for all dimensions}
+Take $k=2$ and $C(y)=c(x_1^3+x_2^3)$ for $X=(x_0,x_1,\dots,x_{n-1})\in\R^n$. Since $|z_1^3+z_2^3|\leq\lVert z\rVert_3^3\leq\lVert z\rVert_2^3$, \eqref{eq:Bstar} holds with $\Gamma=c$. Table~\ref{tab:family} summarizes the rational two-dimensional covering certificates constructed on $[-B_*,B_*]^2$, comparing the baseline polynomial bounds against the sharpened Euclidean/invariant-ball enclosures \eqref{eq:e0}--\eqref{eq:e1}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Reusable two-dimensional rational certificates valid for the entire Frobenius perturbation ball $\lVert\TenE\rVert_F\leq\varepsilon$ in \emph{every} ambient dimension $n\geq 3$.}\label{tab:family}
+\begin{tabular}{@{}rrrrrrrl@{}}
+\toprule
+$c$ & Radius $\varepsilon$ & Seeded & Sharpened & Certified $K_{\R}$ & Boxes & Time (s) & Status \\
+\midrule
+$4/5$ & $10^{-4}$ & No & No & 5 & 1397 & 0.5815 & \texttt{COMPLETE} \\
+$4/5$ & $10^{-3}$ & Yes & No & 5 & 1547 & 0.2319 & \texttt{COMPLETE} \\
+$4/5$ & $10^{-3}$ & Yes & Yes & 5 & 1391 & 0.2408 & \texttt{COMPLETE} \\
+$11/10$ & $10^{-4}$ & No & No & 7 & 1979 & 0.8473 & \texttt{COMPLETE} \\
+$11/10$ & $10^{-3}$ & Yes & Yes & 7 & 2175 & 0.3901 & \texttt{COMPLETE} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}[Computer-assisted five- and seven-direction perturbation families]\label{thm:family}
+For every integer $n\geq 3$ and every real symmetric tensor $\TenE\in\Sym^3(\R^n)$ satisfying $\lVert\TenE\rVert_F\leq 10^{-3}$, the full-rank cubic tensor $P(X)=x_0\lVert X\rVert^2+c(x_1^3+x_2^3)+\TenE X^3$ possesses \emph{precisely} $K_{\R}=5$ real projective Z-eigendirections when $c=4/5$, and \emph{precisely} $K_{\R}=7$ real projective Z-eigendirections when $c=11/10$. Moreover, every real eigendirection is nondegenerate.
+\end{theorem}
+\begin{proof}[Computer-assisted proof]
+Since $\varepsilon=10^{-3}<1/24$, Theorems~\ref{thm:fiber} and~\ref{thm:bijection} establish an exact, nondegeneracy-preserving bijection between all real projective Z-eigendirections in $\RP^{n-1}$ and all zeros of $R(z)=0$ in $[-B_*,B_*]^2$. Rows~3 and~5 of Table~\ref{tab:family} verify via exact rational arithmetic that $[-B_*,B_*]^2$ is partitioned into excluded leaves and leaves contained in five (for $c=4/5$, depicted in Figure~\ref{fig:overview}(a)) or seven (for $c=11/10$) pairwise disjoint boxes satisfying \eqref{eq:krawcond} under \eqref{eq:e0}--\eqref{eq:e1}. Nonsingularity of $[J(B)]$ in \eqref{eq:krawcond} together with \eqref{eq:DwFw} proves nondegeneracy in $\RP^{n-1}$.
+\end{proof}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{figures/prism_overview.pdf}
+\caption{Overview of PRISM implicit fiber certification and high-dimensional scaling. (a) Exact rational covering partition of $[-B_*,B_*]^2$ ($B_*\approx 3.413$) for the uniform perturbation ball $c=4/5$, $\lVert\TenE\rVert_F\leq 10^{-3}$, isolating all $K_{\R}=5$ real eigendirections simultaneously for every $n\geq 3$. (b) Wall-clock scaling comparing full-space $\RP^{n-1}$ subdivision against PRISM's implicit fiber solver up to $n=256$.}\label{fig:overview}
+\end{figure}
+
+\subsection{High-dimensional dense instances and full-space ablation}
+To generate exact rational dense perturbations in dimension $n\in\{16,32,64,128,256\}$ without floating-point norm ambiguity, we draw $R\in\{-3,\dots,3\}^{n\times n\times n}$ (seed $20261202+n$), symmetrize over all six index permutations to obtain an integer tensor $T$, choose the smallest positive integer $D$ satisfying the exact integer inequality $\bigl(\sum_{i,j,k}T_{ijk}^2\bigr)\varepsilon_{\mathrm{den}}^2\leq D^2\varepsilon_{\mathrm{num}}^2$, and set $\TenE=T/D$. Table~\ref{tab:highdim} reports median solve times across three runs for $c=4/5$, $\varepsilon=10^{-3}$, reusing the single $0.23\,\mathrm{s}$ two-dimensional certificate of Table~\ref{tab:family}; in every dimension up to $n=256$, all five numerical representatives converge inside distinct certified uniqueness boxes with Z-eigenpair residuals at machine precision ($\leq 4.34\times 10^{-16}$). For the seven-root family ($c=11/10$, $\varepsilon=10^{-3}$) at $n=128$, PRISM similarly recovers all seven representatives in a median solve time of $0.0318\,\mathrm{s}$ with maximum residual $4.58\times 10^{-16}$.
+
+\begin{table}[htbp]
+\centering\small
+\caption{High-dimensional dense cubic instances ($c=4/5$, $\lVert\TenE\rVert_F\leq 10^{-3}$) solved by reusing the two-dimensional certificate of Table~\ref{tab:family}.}\label{tab:highdim}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+Ambient dim.\ $n$ & Certified $K_{\R}$ & Median solve (s) & Setup \& norm (s) & Max.\ Z-residual \\
+\midrule
+16 & 5 & 0.002426 & 0.018939 & $4.00\times 10^{-16}$ \\
+32 & 5 & 0.002341 & 0.000629 & $2.48\times 10^{-16}$ \\
+64 & 5 & 0.004944 & 0.005560 & $3.51\times 10^{-16}$ \\
+128 & 5 & 0.024041 & 0.052923 & $2.78\times 10^{-16}$ \\
+256 & 5 & 0.261524 & 0.622860 & $4.34\times 10^{-16}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Finally, Table~\ref{tab:ablation} compares full-space $\RP^{n-1}$ certification (Algorithm~1) against PRISM's implicit fiber branch on identical rational perturbed tensors ($c=4/5$, $\varepsilon=10^{-4}$, $n\in\{3,4,5\}$). Both branches certify all five real directions; whereas full-space box counts and runtimes grow by nearly $50\times$ from $n=3$ to $n=5$, implicit fiber recovery remains under $3\,\mathrm{ms}$ once the two-dimensional certificate is constructed.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Same-input ablation between full-space $\RP^{n-1}$ subdivision and PRISM implicit fiber reduction ($c=4/5$, $\varepsilon=10^{-4}$).}\label{tab:ablation}
+\begin{tabular}{@{}rrrrl@{}}
+\toprule
+$n$ & Full-space boxes & Full-space cert.\ time (s) & PRISM fiber solve (s) & 2D family cert.\ time (s) \\
+\midrule
+3 & 235 & 0.3527 & 0.002035 & 0.5815 (reused across $n$) \\
+4 & 674 & 2.4383 & 0.002489 & reused \\
+5 & 2283 & 17.5171 & 0.002905 & reused \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\FloatBarrier
+\section{Discussion and Conclusions}\label{sec:conclusion}
+PRISM establishes a certified pathway for computing all real Z-eigenpairs of symmetric tensors by separating local candidate generation from global completeness proof in $\RP^{n-1}$ and identifying when high-dimensional coordinates collapse onto a unique nonlinear implicit fiber. Unlike moment-hierarchy relaxations \cite{cui2014} that target distinct eigenvalues via lifted semidefinite matrices or homotopy methods \cite{chen2016} that traverse all complex eigenpair classes, real-projective subdivision concentrates certification effort strictly within real space, and Theorem~\ref{thm:dist} links its resolution directly to the closed-form distance $\Delta(\TenA)$ to real eigendegeneracy. When radial--active structure is present, Theorem~\ref{thm:fiber} further eliminates high-dimensional subdivision altogether without assuming low Tucker rank \cite{jiang2017}, turning global certification in arbitrary dimension $n$ into a low-dimensional interval proof paired with fast contractive fiber recovery.
+
+Three natural extensions merit further investigation: (i) coupling PRISM's unresolved-region output with deflation or algebraic local multiplicity analysis for degenerate isolated roots and positive-dimensional critical components; (ii) automated orthogonal frame alignment to detect latent radial--active decompositions from raw tensor entries; and (iii) integrating PRISM's exact implicit fiber reduction as a preprocessing front-end for certified homotopy tracking \cite{duff2024} and real polynomial solvers.
+
+\paragraph{Code and Certificate Availability.}
+In the companion repository, the \texttt{prism} package and scripts \texttt{reproduce\_all.py} and \texttt{verify\_math.py} deterministically reproduce all tables, JSON certificates, replay checks, and Figure~\ref{fig:overview}.
+
+\appendix
+\section{Odd Higher-Order Implicit Fiber Reduction}\label{app:odd}
+Let $m=2p+1\geq 3$ ($p\geq 1$) and consider the odd-order radial--active tensor family
+\begin{equation}\label{eq:oddmodel}
+ P(X)=x_0(\lVert X\rVert^2)^p+C_m(y)+\TenE X^m,\qquad \lVert\TenE\rVert_F\leq\varepsilon,
+\end{equation}
+where $|C_m(y)|\leq\Gamma_m\lVert y\rVert^m$. On $\Sph^{n-1}$, $P(X)=x_0+C_m(y)+\TenE X^m$, so the $0$-th spherical stationarity equation reads $1+m(\TenE X^{m-1})_0=\nu x_0$. Whenever $m\varepsilon<1$, $x_0\neq 0$ holds at every real eigendirection, and Euler's identity yields $|\nu|\leq 1+m\Gamma_m+m\varepsilon$, confining all real roots in $v=(1,z,w)=X/x_0$ to $\lVert z\rVert<(1+m\Gamma_m+m\varepsilon)/(1-m\varepsilon)$.
+
+Because $\partial_0(x_0 S^p)=S^p+2px_0^2 S^{p-1}$ and $\partial_i(x_0 S^p)=2px_0 v_i S^{p-1}$ ($i>0$) where $S=\lVert v\rVert^2$, projective elimination at $x_0=1$ cancels the $2pS^{p-1}v_i$ terms and gives the inactive fixed-point system $w=T_z(w)\coloneqq N/D_m$ with $N=m(\TenE v^{m-1})_w$ and $D_m=S^p+m(\TenE v^{m-1})_0$. Using $\lVert N\rVert\leq m\varepsilon S^p$, $D_m\geq(1-m\varepsilon)S^p$, $\lVert DN\rVert\leq m(m-1)\varepsilon S^{p-1/2}$, and $\lVert DD_m\rVert\leq(m-1)(1+m\varepsilon)S^{p-1/2}$, the quotient rule yields
+\begin{equation}\label{eq:oddDT}
+ \lVert T_z(w)\rVert\leq\frac{m\varepsilon}{1-m\varepsilon},\qquad \lVert DT(z,w)\rVert\leq\frac{2m(m-1)\varepsilon}{(1-m\varepsilon)^2\sqrt{S}}.
+\end{equation}
+Under the dimension-free condition $\varepsilon\leq\frac{1}{4m(m-1)}$, the numerator is at most $1/2$ while $1-m\varepsilon\geq 1-1/[4(m-1)]\geq 7/8$, ensuring $\lVert DT\rVert\leq 32/49<1$ globally across all $n\geq k+1$. Global fiber uniqueness, smoothness, and exact nondegeneracy-preserving bijection with $R(z)=F_z(z,\phi(z))=0$ follow identically to Theorems~\ref{thm:fiber} and~\ref{thm:bijection}.
+
+\begin{thebibliography}{99}
+\bibitem{breiding2024mag} P. Breiding, K. Kohn, and B. Sturmfels, \emph{Metric Algebraic Geometry}, Birkh\"auser, Cham, 2024, Chapter~9: Condition Numbers. \href{https://doi.org/10.1007/978-3-031-51462-3}{doi:10.1007/978-3-031-51462-3}.
+\bibitem{breiding2023} P. Breiding, K. Rose, and S. Timme, Certifying zeros of polynomial systems using interval arithmetic, \emph{ACM Trans. Math. Softw.} \textbf{49} (2023), Article~1, 1--14. \href{https://doi.org/10.1145/3580277}{doi:10.1145/3580277}.
+\bibitem{buse2023} L. Bus\'e, Formulas for the eigendiscriminants of ternary and quaternary forms, \emph{Linear Multilinear Algebra} \textbf{71} (2023), 1755--1774. \href{https://doi.org/10.1080/03081087.2022.2075819}{doi:10.1080/03081087.2022.2075819}.
+\bibitem{cartwright2013} D. Cartwright and B. Sturmfels, The number of eigenvalues of a tensor, \emph{Linear Algebra Appl.} \textbf{438} (2013), 942--952. \href{https://doi.org/10.1016/j.laa.2011.05.040}{doi:10.1016/j.laa.2011.05.040}.
+\bibitem{chen2016} L. Chen, L. Han, and L. Zhou, Computing tensor eigenvalues via homotopy methods, \emph{SIAM J. Matrix Anal. Appl.} \textbf{37} (2016), 290--319. \href{https://doi.org/10.1137/15M1010725}{doi:10.1137/15M1010725}.
+\bibitem{cui2014} C.-F. Cui, Y.-H. Dai, and J. Nie, All real eigenvalues of symmetric tensors, \emph{SIAM J. Matrix Anal. Appl.} \textbf{35} (2014), 1582--1601. \href{https://doi.org/10.1137/140962292}{doi:10.1137/140962292}.
+\bibitem{demmel1987} J. W. Demmel, On condition numbers and the distance to the nearest ill-posed problem, \emph{Numer. Math.} \textbf{51} (1987), 251--289. \href{https://doi.org/10.1007/BF01400115}{doi:10.1007/BF01400115}.
+\bibitem{duff2024} T. Duff and K. Lee, Certified homotopy tracking using the Krawczyk method, \emph{Proceedings of the 2024 International Symposium on Symbolic and Algebraic Computation (ISSAC '24)} (2024), 274--282. \href{https://doi.org/10.1145/3666000.3669699}{doi:10.1145/3666000.3669699}.
+\bibitem{jaffe2018} A. Jaffe, R. Weiss, and B. Nadler, Newton correction methods for computing real eigenpairs of symmetric tensors, \emph{SIAM J. Matrix Anal. Appl.} \textbf{39} (2018), 1071--1094. \href{https://doi.org/10.1137/17M1133312}{doi:10.1137/17M1133312}.
+\bibitem{jiang2017} B. Jiang, F. Yang, and S. Zhang, Tensor and its Tucker core: the invariance relationships, \emph{Numer. Linear Algebra Appl.} \textbf{24} (2017), e2086. \href{https://doi.org/10.1002/nla.2086}{doi:10.1002/nla.2086}.
+\bibitem{kolda2011} T. G. Kolda and J. R. Mayo, Shifted power method for computing tensor eigenpairs, \emph{SIAM J. Matrix Anal. Appl.} \textbf{32} (2011), 1095--1124. \href{https://doi.org/10.1137/100801482}{doi:10.1137/100801482}.
+\bibitem{lim2005} L.-H. Lim, Singular values and eigenvalues of tensors: a variational approach, \emph{Proceedings of the IEEE International Workshop on Computational Advances in Multi-Sensor Adaptive Processing} (2005), 129--132. \url{https://arxiv.org/abs/math/0607648}.
+\bibitem{ponleitner2021} B. Ponleitner and H. Schichl, Exclusion regions for parameter-dependent systems of equations, \emph{J. Global Optim.} \textbf{81} (2021), 621--644. \href{https://doi.org/10.1007/s10898-021-01082-3}{doi:10.1007/s10898-021-01082-3}.
+\bibitem{qi2005} L. Qi, Eigenvalues of a real supersymmetric tensor, \emph{J. Symbolic Comput.} \textbf{40} (2005), 1302--1324. \href{https://doi.org/10.1016/j.jsc.2005.05.007}{doi:10.1016/j.jsc.2005.05.007}.
+\bibitem{xuyap2019} J. Xu and C. Yap, Effective subdivision algorithm for isolating zeros of real systems of equations, with complexity analysis, \emph{Proceedings of the 2019 ACM International Symposium on Symbolic and Algebraic Computation (ISSAC '19)} (2019), 355--362. \href{https://doi.org/10.1145/3326229.3326272}{doi:10.1145/3326229.3326272}.
+\end{thebibliography}
+
+\end{document}

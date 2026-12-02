@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prism-tensor"
+version = "0.1.0"
+description = "PRISM: Certified Computation of All Real Z-Eigenpairs of Symmetric Tensors via Projective Isolation and Implicit Fiber Reduction"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "sympy>=1.12",
+    "matplotlib>=3.8",
+]
+
+[tool.setuptools.packages.find]
+include = ["prism*"]

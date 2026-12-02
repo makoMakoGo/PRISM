@@ -1,0 +1,35 @@
+# Local working notes & internal drafts (kept local, excluded from public repo)
+notes/
+
+# Build & generated experiment outputs (per workspace Git hygiene)
+build/
+output/
+results/
+
+# Python caches & packaging artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+.eggs/
+.pytest_cache/
+.venv/
+venv/
+
+# LaTeX auxiliary files
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.log
+*.out
+*.synctex.gz
+*.toc
+
+# OS / Editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
