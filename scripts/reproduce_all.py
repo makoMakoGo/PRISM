@@ -35,6 +35,7 @@ from prism import (
 
 RESULTS_DIR = ROOT_DIR / "results"
 FIG_DIR = ROOT_DIR / "latex" / "figures"
+ASSETS_DIR = ROOT_DIR / "assets"
 
 
 def poly_from_Pc(c: Fraction) -> Poly:
@@ -192,6 +193,8 @@ def generate_overview_figure(
     fig.tight_layout()
     out_pdf.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_pdf, bbox_inches="tight")
+    ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+    fig.savefig(ASSETS_DIR / "prism_overview.png", dpi=220, bbox_inches="tight", facecolor="white")
     plt.close(fig)
 
 
