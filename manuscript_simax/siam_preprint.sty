@@ -1,0 +1,139 @@
+% Classic SIAM Journal on Matrix Analysis and Applications (SIMAX) Preprint Style
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{siam_preprint}[2026/12/03 Classic SIMAX Preprint Macro Package]
+
+\RequirePackage[T1]{fontenc}
+\RequirePackage{lmodern}
+\RequirePackage{microtype}
+\RequirePackage{amsmath,amssymb,amsthm,mathtools}
+\RequirePackage[textwidth=5.25in,textheight=8.25in,centering,headheight=14pt,headsep=14pt,footskip=22pt]{geometry}
+\RequirePackage{graphicx,booktabs,array,multirow}
+\RequirePackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=black]{hyperref}
+\RequirePackage{fancyhdr}
+
+\numberwithin{equation}{section}
+\numberwithin{table}{section}
+\numberwithin{figure}{section}
+\allowdisplaybreaks[1]
+
+% Running headers matching SIMAX style
+\newcommand{\@shorttitle}{}
+\newcommand{\@shortauthor}{}
+\newcommand{\shorttitle}[1]{\renewcommand{\@shorttitle}{\MakeUppercase{#1}}}
+\newcommand{\shortauthor}[1]{\renewcommand{\@shortauthor}{\MakeUppercase{#1}}}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyhead[LE]{\footnotesize\thepage\hfill{\scriptsize\@shortauthor}\hfill\mbox{}}
+\fancyhead[RO]{\mbox{}\hfill{\scriptsize\@shorttitle}\hfill\footnotesize\thepage}
+
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \renewcommand{\headrulewidth}{0pt}%
+  \fancyfoot[C]{\footnotesize\thepage}%
+}
+
+% Title block in classic SIAM style
+\renewcommand{\maketitle}{%
+  \thispagestyle{plain}%
+  \vspace*{0.15in}%
+  \begin{center}%
+    {\normalsize\bfseries\MakeUppercase{\@title}\par}%
+    \vspace{1.2em}%
+    {\footnotesize\scshape \@author \par}%
+  \end{center}%
+  \vspace{0.8em}%
+}
+
+% Abstract, Key words, AMS subject classifications
+\renewenvironment{abstract}{%
+  \begin{quotation}\footnotesize\noindent\textbf{Abstract.}\enspace\ignorespaces
+}{%
+  \end{quotation}\vspace{0.3em}%
+}
+
+\newcommand{\keywords}[1]{%
+  \begin{quotation}\noindent\footnotesize\textbf{Key words.}\enspace #1\end{quotation}\vspace{-0.5em}%
+}
+
+\newcommand{\amsclass}[1]{%
+  \begin{quotation}\noindent\footnotesize\textbf{AMS subject classifications.}\enspace #1\end{quotation}\vspace{0.6em}%
+}
+
+% Run-in numbered section and subsection headings with trailing period (exact SIAM style)
+\renewcommand{\section}{\@startsection{section}{1}{\parindent}%
+  {1.6ex plus 0.4ex minus 0.2ex}{-0.6em}{\normalfont\normalsize\bfseries}}
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\parindent}%
+  {1.2ex plus 0.3ex minus 0.15ex}{-0.6em}{\normalfont\normalsize\bfseries}}
+\renewcommand{\subsubsection}{\@startsection{subsubsection}{3}{\parindent}%
+  {1.0ex plus 0.2ex minus 0.1ex}{-0.6em}{\normalfont\normalsize\itshape}}
+
+\renewcommand{\@seccntformat}[1]{\csname the#1\endcsname.\enspace}
+\let\orig@sect\@sect
+\def\@sect#1#2#3#4#5#6[#7]#8{%
+  \orig@sect{#1}{#2}{#3}{#4}{#5}{#6}[#7]{#8.}%
+}
+
+% SIAM small-caps theorem and definition styles
+\newtheoremstyle{siamplain}
+  {6pt plus 2pt minus 2pt}{6pt plus 2pt minus 2pt}
+  {\itshape}{\parindent}{\scshape}{.}{0.5em}{}
+
+\newtheoremstyle{siamdef}
+  {6pt plus 2pt minus 2pt}{6pt plus 2pt minus 2pt}
+  {\normalfont}{\parindent}{\scshape}{.}{0.5em}{}
+
+\newtheoremstyle{siamrem}
+  {5pt plus 2pt minus 2pt}{5pt plus 2pt minus 2pt}
+  {\normalfont}{\parindent}{\itshape}{.}{0.5em}{}
+
+\theoremstyle{siamplain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{siamdef}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{algorithm}[theorem]{Algorithm}
+
+\theoremstyle{siamrem}
+\newtheorem{remark}{Remark}[section]
+\newtheorem{example}{Example}[section]
+
+% SIAM Proof environment
+\renewcommand{\qedsymbol}{\vbox{\hrule height0.6pt\hbox{\vrule height1.3ex width0.6pt\hskip0.8ex\vrule width0.6pt}\hrule height0.6pt}}
+\renewenvironment{proof}[1][\proofname]{\par
+  \pushQED{\qed}%
+  \normalfont \topsep4\p@\@plus2\p@\relax
+  \trivlist
+  \item[\hskip\parindent\hskip\labelsep\itshape #1\@addpunct{.}]\ignorespaces
+}{%
+  \popQED\endtrivlist\@endpefalse
+}
+
+% SIAM Table and Figure Captions
+\RequirePackage[labelsep=newline,labelfont={sc,footnotesize},textfont={it,footnotesize},justification=centering]{caption}
+\captionsetup[figure]{labelsep=period,labelfont={sc,footnotesize},textfont={footnotesize},justification=justified}
+
+% Compact bibliography matching SIAM references
+\let\orig@thebibliography\thebibliography
+\renewcommand{\thebibliography}[1]{%
+  \par\vspace{1.6ex}%
+  \begin{center}{\footnotesize\scshape References}\end{center}%
+  \vspace{-0.8ex}%
+  \footnotesize
+  \list{[\arabic{enumi}]}{%
+    \settowidth\labelwidth{[#1]}%
+    \leftmargin\labelwidth
+    \advance\leftmargin\labelsep
+    \itemsep 1.5pt plus 0.5pt
+    \parsep 0pt
+    \usecounter{enumi}%
+  }%
+  \sloppy\clubpenalty4000\widowpenalty4000
+}
+\let\endthebibliography\endlist
+
+\endinput

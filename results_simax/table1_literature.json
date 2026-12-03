@@ -1,0 +1,418 @@
+[
+  {
+    "tag": "Ex. 4.1 [12]",
+    "formula": "$\\sum_{i=1}^3 i x_i^4$",
+    "m": 4,
+    "n": 3,
+    "expected_K_R": 13,
+    "expected_L_R": 7,
+    "ours": {
+      "status": "COMPLETE",
+      "K_R": 13,
+      "L_R": 7,
+      "lam_max": 3.0,
+      "lam_min": 0.5454545454545454,
+      "boxes": 10,
+      "max_res": 2.482534153247273e-16,
+      "time_sec": 0.04096319997915998
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 13,
+      "paths_conv": 13,
+      "K_R": 13,
+      "L_R": 7,
+      "time_sec": 0.010906699986662716
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 7,
+      "K_R": 13,
+      "time_sec": 8.725918599986471
+    }
+  },
+  {
+    "tag": "Ex. 4.2 [12]",
+    "formula": "$\\mathcal{D}(Px)^5$",
+    "m": 5,
+    "n": 4,
+    "expected_K_R": 15,
+    "expected_L_R": 30,
+    "ours": {
+      "status": "COMPLETE",
+      "K_R": 15,
+      "L_R": 30,
+      "lam_max": 4.000000000000002,
+      "lam_min": -4.000000000000002,
+      "boxes": 15015,
+      "max_res": 4.079219866531555e-16,
+      "time_sec": 0.7347611000295728
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 85,
+      "paths_conv": 83,
+      "K_R": 15,
+      "L_R": 15,
+      "time_sec": 0.31802439998136833
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 2,
+      "K_R": 1,
+      "time_sec": 6.400615899998229
+    }
+  },
+  {
+    "tag": "Ex. 4.3a [12]",
+    "formula": "$2x_1^4+3x_2^4+5x_3^4+2x_1^2x_2x_3$",
+    "m": 4,
+    "n": 3,
+    "expected_K_R": 13,
+    "expected_L_R": 8,
+    "ours": {
+      "status": "COMPLETE",
+      "K_R": 13,
+      "L_R": 8,
+      "lam_max": 5.0,
+      "lam_min": 0.7243093961334856,
+      "boxes": 115,
+      "max_res": 4.972820174300706e-16,
+      "time_sec": 0.06815800000913441
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 13,
+      "paths_conv": 13,
+      "K_R": 13,
+      "L_R": 8,
+      "time_sec": 0.018797800003085285
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 8,
+      "K_R": 13,
+      "time_sec": 11.994770299992524
+    }
+  },
+  {
+    "tag": "Ex. 4.3b [12]",
+    "formula": "$2x_1^4+3x_2^4+5x_3^4+12x_1^2x_2x_3$",
+    "m": 4,
+    "n": 3,
+    "expected_K_R": 9,
+    "expected_L_R": 6,
+    "ours": {
+      "status": "COMPLETE",
+      "K_R": 9,
+      "L_R": 6,
+      "lam_max": 5.0,
+      "lam_min": -0.5126435035657692,
+      "boxes": 280,
+      "max_res": 6.955527313080394e-16,
+      "time_sec": 0.06581289996393025
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 13,
+      "paths_conv": 13,
+      "K_R": 9,
+      "L_R": 6,
+      "time_sec": 0.014939400018192828
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 6,
+      "K_R": 9,
+      "time_sec": 8.415547900018282
+    }
+  },
+  {
+    "tag": "Ex. 4.5 [12]",
+    "formula": "$\\mathcal{A}_{\\mathrm{KR}}$ (15-entry quartic)",
+    "m": 4,
+    "n": 3,
+    "expected_K_R": 11,
+    "expected_L_R": 11,
+    "ours": {
+      "status": "COMPLETE",
+      "K_R": 11,
+      "L_R": 11,
+      "lam_max": 0.8893220106794004,
+      "lam_min": -1.0953516989463574,
+      "boxes": 584,
+      "max_res": 3.3766115072321297e-16,
+      "time_sec": 0.09208610001951456
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 13,
+      "paths_conv": 13,
+      "K_R": 11,
+      "L_R": 11,
+      "time_sec": 0.02142710000043735
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 11,
+      "K_R": 11,
+      "time_sec": 12.414638400019612
+    }
+  },
+  {
+    "tag": "Ex. 4.6 [12]",
+    "formula": "$\\sum_{i=1}^6 i x_i^3 + 30\\sum_{i=1}^5 x_i^2 x_{i+1}$",
+    "m": 3,
+    "n": 6,
+    "expected_K_R": 19,
+    "expected_L_R": 38,
+    "ours": {
+      "status": "COMPLETE",
+      "K_R": 19,
+      "L_R": 38,
+      "lam_max": 16.234514431711375,
+      "lam_min": -16.234514431711375,
+      "boxes": 30131,
+      "max_res": 2.6645352591003757e-15,
+      "time_sec": 3.1388092000270262
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 63,
+      "paths_conv": 63,
+      "K_R": 19,
+      "L_R": 19,
+      "time_sec": 0.08957020001253113
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 2,
+      "K_R": 1,
+      "time_sec": 54.66384970000945
+    }
+  },
+  {
+    "tag": "Ex. 4.7 [12]",
+    "formula": "$-\\sum_{1\\le i<j\\le 6}(x_i-x_j)^4$",
+    "m": 4,
+    "n": 6,
+    "expected_K_R": null,
+    "expected_L_R": 5,
+    "ours": {
+      "status": "COMPLETE_WITH_SINGULAR",
+      "K_R": 33,
+      "L_R": 5,
+      "lam_max": 0.0,
+      "lam_min": -7.199999999999999,
+      "boxes": 6360,
+      "max_res": 1.25745317377571e-15,
+      "time_sec": 1.3190010000253096
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 364,
+      "paths_conv": 346,
+      "K_R": 45,
+      "L_R": 4,
+      "time_sec": 2.2490127999917604
+    },
+    "sdp": {
+      "status": "TIMEOUT",
+      "L_R": 1,
+      "K_R": 1,
+      "time_sec": 35.685665199998766
+    }
+  },
+  {
+    "tag": "Ex. 4.8 [12]",
+    "formula": "$(x_1+\\dots+x_4)^4+(x_2+\\dots+x_5)^4$",
+    "m": 4,
+    "n": 5,
+    "expected_K_R": null,
+    "expected_L_R": 3,
+    "ours": {
+      "status": "COMPLETE_WITH_SINGULAR",
+      "K_R": 3,
+      "L_R": 3,
+      "lam_max": 24.5,
+      "lam_min": 0.0,
+      "boxes": 4,
+      "max_res": 1.9860273225978185e-15,
+      "time_sec": 0.014968699950259179
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 121,
+      "paths_conv": 106,
+      "K_R": 2,
+      "L_R": 2,
+      "time_sec": 1.0277722000028007
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 1,
+      "K_R": 1,
+      "time_sec": 8.826906400034204
+    }
+  },
+  {
+    "tag": "Ex. 4.9 [12]",
+    "formula": "$2x_1^3+3x_1x_2^2+3x_1x_3^2$",
+    "m": 3,
+    "n": 3,
+    "expected_K_R": 1,
+    "expected_L_R": 2,
+    "ours": {
+      "status": "COMPLETE_WITH_SINGULAR",
+      "K_R": 1,
+      "L_R": 2,
+      "lam_max": 2.0,
+      "lam_min": -2.0,
+      "boxes": 73,
+      "max_res": 0.0,
+      "time_sec": 0.7880296999937855
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 7,
+      "paths_conv": 7,
+      "K_R": 1,
+      "L_R": 1,
+      "time_sec": 0.0353270000196062
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 2,
+      "K_R": 1,
+      "time_sec": 0.13694739999482408
+    }
+  },
+  {
+    "tag": "Motzkin [5,11]",
+    "formula": "$x_1^4x_2^2+x_1^2x_2^4+x_3^6-3x_1^2x_2^2x_3^2$",
+    "m": 6,
+    "n": 3,
+    "expected_K_R": 17,
+    "expected_L_R": 4,
+    "ours": {
+      "status": "COMPLETE_WITH_SINGULAR",
+      "K_R": 17,
+      "L_R": 4,
+      "lam_max": 1.0,
+      "lam_min": 0.0,
+      "boxes": 263,
+      "max_res": 3.925231146709438e-17,
+      "time_sec": 0.7433442000183277
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 31,
+      "paths_conv": 31,
+      "K_R": 17,
+      "L_R": 4,
+      "time_sec": 0.033766700013075024
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 1,
+      "K_R": 1,
+      "time_sec": 0.7794097000150941
+    }
+  },
+  {
+    "tag": "Ex. 4.11 [12]",
+    "formula": "$\\mathcal{A}_{ijk}=\\sum (-1)^i/i$",
+    "m": 3,
+    "n": 5,
+    "expected_K_R": null,
+    "expected_L_R": 5,
+    "ours": {
+      "status": "COMPLETE_WITH_SINGULAR",
+      "K_R": 3,
+      "L_R": 5,
+      "lam_max": 9.977892792857283,
+      "lam_min": -9.977892792857283,
+      "boxes": 6,
+      "max_res": 9.155133597044475e-16,
+      "time_sec": 0.01605450001079589
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 31,
+      "paths_conv": 31,
+      "K_R": 2,
+      "L_R": 2,
+      "time_sec": 0.10495189996436238
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 2,
+      "K_R": 1,
+      "time_sec": 6.4568268999573775
+    }
+  },
+  {
+    "tag": "Ex. 4.12 [12]",
+    "formula": "$\\mathcal{A}_{i_1\\dots i_4}=\\sin(\\sum i_q)$",
+    "m": 4,
+    "n": 5,
+    "expected_K_R": null,
+    "expected_L_R": 5,
+    "ours": {
+      "status": "COMPLETE_WITH_SINGULAR",
+      "K_R": 5,
+      "L_R": 5,
+      "lam_max": 7.259484107479416,
+      "lam_min": -8.846334727389317,
+      "boxes": 14,
+      "max_res": 1.491846052290212e-15,
+      "time_sec": 0.02307440002914518
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 121,
+      "paths_conv": 120,
+      "K_R": 4,
+      "L_R": 4,
+      "time_sec": 1.3981855000020005
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 1,
+      "K_R": 1,
+      "time_sec": 5.145141799992416
+    }
+  },
+  {
+    "tag": "Ex. 4.14 [12]",
+    "formula": "$\\mathcal{A}_{i_1\\dots i_5}=\\sum \\ln(i_q)$",
+    "m": 5,
+    "n": 4,
+    "expected_K_R": null,
+    "expected_L_R": 5,
+    "ours": {
+      "status": "COMPLETE_WITH_SINGULAR",
+      "K_R": 3,
+      "L_R": 5,
+      "lam_max": 132.3069806638087,
+      "lam_min": -132.3069806638087,
+      "boxes": 54,
+      "max_res": 2.1316282072803006e-14,
+      "time_sec": 0.17181949998484924
+    },
+    "homotopy": {
+      "status": "OK",
+      "paths_total": 85,
+      "paths_conv": 84,
+      "K_R": 2,
+      "L_R": 2,
+      "time_sec": 0.7475583999766968
+    },
+    "sdp": {
+      "status": "OK",
+      "L_R": 2,
+      "K_R": 1,
+      "time_sec": 6.992579100013245
+    }
+  }
+]
