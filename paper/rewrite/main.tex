@@ -1,0 +1,839 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=1.1in]{geometry}
+\usepackage{booktabs,graphicx,microtype,placeins}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
+\setlist{itemsep=2pt,topsep=4pt}
+\numberwithin{equation}{section}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{mainthm}{Theorem}
+\renewcommand{\themainthm}{\Alph{mainthm}}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+% ---------- notation ----------
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\RP}{\mathbb{RP}}
+\newcommand{\Sph}{\mathbb{S}}
+\newcommand{\Sym}{\mathrm{S}}
+\newcommand{\TA}{\mathcal{A}}
+\newcommand{\TB}{\mathcal{B}}
+\newcommand{\TE}{\mathcal{E}}
+\newcommand{\Kraw}{\mathcal{K}}
+\newcommand{\Ball}{\mathbb{B}}
+\newcommand{\bX}{\mathbf{X}}
+\newcommand{\bU}{\mathbf{U}}
+\newcommand{\bI}{\mathbf{I}}
+\newcommand{\dist}{\operatorname{dist}}
+\newcommand{\interior}{\operatorname{int}}
+\newcommand{\wid}{\operatorname{wid}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\Range}{\operatorname{range}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\smin}{\sigma_{\min}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+
+\title{Certified Computation of All Real Z-Eigenpairs\\ of Symmetric Tensors:\\
+Projective Formulation, Conditioning, and Dimension Reduction}
+\author{Author information to be supplied}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study the problem of computing \emph{all} real Z-eigenpairs of a real symmetric tensor together with a mathematical proof that none has been missed. We reformulate the problem on the $n$ standard affine charts of real projective space $\RP^{n-1}$, where it becomes a square polynomial system on a cube whose regular zeros are exactly the nondegenerate real eigendirections. On this basis we prove three results. First, a subdivision algorithm based on interval Krawczyk tests terminates and returns a complete, duplicate-free list of isolating regions whenever all real eigendirections are nondegenerate. Second, we give an explicit formula for the Frobenius distance $\Delta(\TA)$ from a tensor $\TA$ to the set of tensors with a degenerate real eigendirection; the condition number $\kappa(\TA)=\norm{\TA}/\Delta(\TA)$ controls the cost of certified subdivision: a variant of the algorithm needs at most $2n(C_m\sqrt{n}\,\kappa(\TA))^{n-1}$ box tests. Third, for a class of structured tensors under arbitrary dense perturbations, we show that all but a few coordinates of every real eigenvector are determined by a contraction whose constants do not depend on $n$; this reduces certification to a fixed low dimension. Experiments on classical benchmarks and a computer-assisted theorem valid in every dimension illustrate the results.
+\end{abstract}
+
+\noindent\textbf{Key words.} symmetric tensor, Z-eigenvalue, real projective space, interval Newton method, Krawczyk operator, condition number, distance to ill-posedness, implicit function theorem
+
+\smallskip
+\noindent\textbf{MSC codes.} 15A18, 15A69, 65H10, 65G20, 65Y20
+
+%======================================================================
+\section{Introduction}\label{sec:intro}
+%======================================================================
+
+Let $\TA\in\Sym^m(\R^n)$ be a real symmetric tensor of order $m\geq 3$ and let $f(x)=\TA x^m$ be the associated homogeneous form. A \emph{real Z-eigenpair} of $\TA$ \cite{qi2005,lim2005} is a pair $(\lambda,u)\in\R\times\R^n$ with
+\begin{equation}\label{eq:intro-zeig}
+ \TA u^{m-1}=\lambda u,\qquad u^\top u=1 .
+\end{equation}
+Equivalently, $u$ is a critical point of $f$ restricted to the unit sphere $\Sph^{n-1}$, and $\lambda=f(u)$ is the corresponding critical value. Z-eigenpairs appear in higher-order statistics and blind source separation \cite{kofidis2002}, best rank-one approximation \cite{kofidis2002,lim2005}, diffusion-weighted imaging and spectral hypergraph theory; see \cite{qiluo2017} for a survey.
+
+For matrices ($m=2$) the critical points of $f|_{\Sph^{n-1}}$ are the $n$ orthogonal eigendirections and can be computed by standard linear algebra. For $m\geq 3$ the situation is very different. Deciding properties of tensor eigenvalues is NP-hard in general \cite{hillar2013}; a generic tensor has $N_{m,n}=((m-1)^n-1)/(m-2)$ complex eigenpairs up to scaling \cite{cartwright2013}, of which an unpredictable number are real \cite{breiding2017}; and real eigenvectors belonging to different eigenvalues need not be orthogonal. The landscape of $f|_{\Sph^{n-1}}$ may contain several local maxima, minima and saddle points, some of them in very narrow basins.
+
+\subsection{The problem and existing approaches}
+This paper is concerned with the \emph{complete} real problem: compute all real eigendirections of $\TA$ \emph{and certify that the list is complete}. Three families of methods are relevant.
+
+\emph{Local iterations.} Shifted power methods \cite{kolda2011,kolda2014}, Newton-type corrections \cite{jaffe2018} and related schemes are inexpensive and scale to large $n$. Restarted from many initial points they usually find many eigenpairs, but they cannot certify that no eigenpair has been missed.
+
+\emph{Moment relaxations.} Cui, Dai and Nie \cite{cui2014} compute the real Z-eigenvalues one by one, from the largest to the smallest, by a hierarchy of semidefinite relaxations \cite{lasserre2001,henrion2009}. Under genericity assumptions each eigenvalue is obtained at a finite relaxation order. The size of the moment matrices grows like $\binom{n+2N}{2N}$ in the relaxation order $N$; eigenvalues of high multiplicity complicate the extraction of eigenvectors; and the scalar cuts $f(x)\leq\lambda_k-\delta$ used to pass from one eigenvalue to the next require a gap parameter $\delta$, so eigenvalues closer than $\delta$ must be resolved separately.
+
+\emph{Homotopy continuation.} Chen, Han and Zhou \cite{chen2016} track $N_{m,n}$ paths to obtain all complex eigenpairs and then select the real ones. When every path converges and all $N_{m,n}$ endpoints are certified to be distinct nonsingular solutions (for example with Krawczyk-type tests \cite{breiding2023,duff2024}), the count of Cartwright and Sturmfels shows that nothing has been missed, provided the eigenvariety is finite. The cost, however, is proportional to $N_{m,n}$, which grows exponentially in $n$ even when only a handful of eigenpairs are real; and the certificate is unavailable as soon as one path fails.
+
+The approach of this paper works directly in the real projective space $\RP^{n-1}$ of eigendirections. It is a branch-and-bound method in the spirit of interval global search \cite{moore2009,neumaier1990,kearfott1996}: the space is covered by boxes, and each box is either proved to contain no eigendirection or proved to contain exactly one. Its cost depends on the geometry of the \emph{real} problem, not on the number of complex solutions. The price is an exponential dependence on $n$, for which we give an explicit bound in terms of a condition number (Theorem~\ref{thmC}) and that we show can be removed for a structured class of tensors (Theorem~\ref{thmD}).
+
+\subsection{Main results}
+Write $\norm{\TA}$ for the Frobenius norm. A real eigendirection $[u]\in\RP^{n-1}$ is \emph{nondegenerate} if the Riemannian Hessian of $f|_{\Sph^{n-1}}$ at $u$ is invertible (Definition~\ref{def:nondeg}). Nondegenerate eigendirections include local maxima, local minima, saddle points and directions with $\lambda=0$.
+
+\begin{mainthm}[Projective formulation; Section~\ref{sec:formulation}]\label{thmA}
+For each $j\in\{1,\dots,n\}$ there is an explicit square polynomial system $F_j:\R^{n-1}\to\R^{n-1}$ of degree at most $m$ such that the real eigendirections of $\TA$ are exactly the points $[e_j+E_jz]$ with $F_j(z)=0$, $z\in[-1,1]^{n-1}$, $j=1,\dots,n$. A zero $z$ of $F_j$ is regular, i.e.\ $DF_j(z)$ is invertible, if and only if the corresponding eigendirection is nondegenerate.
+\end{mainthm}
+
+\begin{mainthm}[Distance to degeneracy; Section~\ref{sec:conditioning}]\label{thmB}
+Let $\Sigma\subset\Sym^m(\R^n)$ be the set of tensors with at least one degenerate real eigendirection. Then
+\[
+ \Delta(\TA)^2\coloneqq\dist(\TA,\Sigma)^2=\min_{u\in\Sph^{n-1}}\Bigl(m\,\norm{g_\TA(u)}^2+\frac{m}{3m-2}\,\smin\bigl(H_\TA(u)\bigr)^2\Bigr),
+\]
+where $g_\TA(u)$ and $H_\TA(u)$ are the spherical gradient and Hessian of $f$ (see \eqref{eq:blocks}). In particular, if $\norm{\TE}<\Delta(\TA)$, then $\TA$ and $\TA+\TE$ have the same number of real eigendirections.
+\end{mainthm}
+
+\begin{mainthm}[Certified algorithm; Section~\ref{sec:algorithm}]\label{thmC}
+Algorithm~1 never discards an eigendirection and never reports one twice. If $\Delta(\TA)>0$, it terminates and returns a complete list of isolating regions. Moreover, the variant that uses the tests of Section~\ref{sec:local} performs at most
+\[
+ 2n\,\bigl(C_m\sqrt{n-1}\;\kappa(\TA)\bigr)^{n-1},\qquad \kappa(\TA)\coloneqq\frac{\norm{\TA}}{\Delta(\TA)},
+\]
+box tests, where $C_m$ depends only on $m$.
+\end{mainthm}
+
+Theorem~\ref{thmC} shows that the condition number $\kappa(\TA)$ governs the resolution needed, but that the cost of certified subdivision of the full space is exponential in $n$. Our last result identifies a situation in which this can be avoided. Write $x=(x_0,y,\xi)\in\R\times\R^k\times\R^{n-k-1}$ and consider cubic forms
+\begin{equation}\label{eq:intro-model}
+ f(x)=x_0\norm{x}^2+C(y)+\TE x^3,\qquad \norm{\TE}\leq\varepsilon,
+\end{equation}
+where $C$ is a cubic form in the $k$ ``active'' variables $y$ and $\TE\in\Sym^3(\R^n)$ is an arbitrary, possibly dense and full-rank, perturbation.
+
+\begin{mainthm}[Dimension reduction; Section~\ref{sec:reduction}]\label{thmD}
+If $\varepsilon\leq 3/40$, then for every real eigendirection of \eqref{eq:intro-model} we have $x_0\neq 0$, and in the chart $x=x_0(1,z,w)$ the inactive coordinates are a smooth function $w=\phi(z)$ defined on all of $\R^k$, obtained as the fixed point of a contraction whose constants are independent of $n$. The real eigendirections of $\TA$ correspond bijectively, and with preservation of nondegeneracy, to the zeros of a system $R(z)=0$ in $k$ variables.
+\end{mainthm}
+
+Combined with interval enclosures that are uniform over the perturbation ball, Theorem~\ref{thmD} turns a single two-dimensional computation into a statement about every dimension. For instance, we prove (Theorem~\ref{thm:cap}) that for every $n\geq 3$ and every $\TE\in\Sym^3(\R^n)$ with $\norm{\TE}\leq 10^{-3}$, the form $x_0\norm{x}^2+\tfrac45(x_1^3+x_2^3)+\TE x^3$ has exactly five real eigendirections, all nondegenerate.
+
+\subsection{Relation to previous work}
+Our use of projective charts and of interval tests is standard in certified root isolation \cite{moore2009,neumaier1990,kearfott1996,xuyap2019}; the contribution of Section~\ref{sec:formulation} is the elimination of both $\lambda$ and the constraint $u^\top u=1$ \emph{without dividing by $\lambda$}, so that zero eigenvalues need no special treatment, together with the exact correspondence between regular zeros and nondegenerate eigendirections. The use of a condition number to bound the cost of a grid or subdivision method follows the program of Cucker, Krick, Malajovich and Wschebor for counting real zeros of polynomial systems \cite{ckmw2008}; see also \cite{burgisser2013}. In that general setting the relevant condition number is defined variationally over all systems; for the tensor eigenproblem we obtain an explicit expression (Theorem~\ref{thmB}) in the spirit of Demmel's distance to ill-posedness \cite{demmel1987}. The set $\Sigma$ should be distinguished from the complex eigendiscriminant \cite{abo2017,buse2023}: a tensor may have degenerate \emph{complex} eigenpairs and still satisfy $\Delta(\TA)>0$. Finally, low Tucker rank is known to reduce the eigenproblem to a smaller core tensor \cite{jiang2017}; Theorem~\ref{thmD} gives a \emph{nonlinear} reduction that survives full-rank perturbations (Proposition~\ref{prop:fullrank}).
+
+\subsection{Organization}
+Section~\ref{sec:prelim} fixes notation and recalls the Krawczyk test. Section~\ref{sec:formulation} proves Theorem~\ref{thmA} and introduces the tangent (gnomonic) charts used in the analysis. Section~\ref{sec:local} gives local exclusion and uniqueness tests with explicit remainder bounds. Section~\ref{sec:conditioning} proves Theorem~\ref{thmB} and derives a uniform verification radius. Section~\ref{sec:algorithm} presents the algorithm and proves Theorem~\ref{thmC}. Section~\ref{sec:reduction} proves Theorem~\ref{thmD}. Section~\ref{sec:experiments} reports experiments, and Section~\ref{sec:conclusion} discusses limitations. Appendix~\ref{app:odd} extends Theorem~\ref{thmD} to odd orders.
+
+%======================================================================
+\section{Preliminaries}\label{sec:prelim}
+%======================================================================
+
+\subsection{Tensors, eigendirections and nondegeneracy}
+For $\TA\in\Sym^m(\R^n)$ and $x\in\R^n$ we write $\TA x^{m-1}\in\R^n$ and $\TA x^{m-2}\in\Sym^2(\R^n)$ for the contractions of $\TA$ with $m-1$ and $m-2$ copies of $x$, and $f(x)=\TA x^m$. Then
+\[
+ \nabla f(x)=m\,\TA x^{m-1},\qquad \nabla^2 f(x)=m(m-1)\,\TA x^{m-2},\qquad x^\top\TA x^{m-1}=f(x).
+\]
+$\norm{\cdot}$ is the Euclidean norm on vectors, the spectral norm on matrices, and the Frobenius norm on tensors. By the Cauchy--Schwarz inequality, $|\TA(x_1,\dots,x_m)|\leq\norm{\TA}\prod_i\norm{x_i}$ for the multilinear form associated with $\TA$.
+
+If $(\lambda,u)$ satisfies \eqref{eq:intro-zeig}, then $\lambda=u^\top\TA u^{m-1}=f(u)$, and $((-1)^m\lambda,-u)$ is again a real Z-eigenpair. Conversely, if $v\neq0$ and $\TA v^{m-1}=\mu v$, then $\pm v/\norm{v}$ are Z-eigenvectors. Real Z-eigenpairs modulo $u\mapsto -u$ are therefore in bijection with \emph{real eigendirections}, i.e.\ points $[v]\in\RP^{n-1}$ with $\TA v^{m-1}\parallel v$. We count eigendirections and denote their number by $K_\R(\TA)$.
+
+Fix $u\in\Sph^{n-1}$ and a matrix $Q\in\R^{n\times(n-1)}$ whose columns form an orthonormal basis of $u^\perp$. Define
+\begin{equation}\label{eq:blocks}
+ a_u=f(u),\quad b_u=Q^\top\TA u^{m-1},\quad S_u=Q^\top(\TA u^{m-2})Q,\quad H_u=(m-1)S_u-a_uI_{n-1},
+\end{equation}
+and the \emph{spherical gradient} $g(u)=\TA u^{m-1}-f(u)\,u$, so that $b_u=Q^\top g(u)$ and $\norm{g(u)}=\norm{b_u}$. Clearly $u$ is a Z-eigenvector if and only if $g(u)=0$. Along a geodesic $\gamma(t)=u\cos t+Qw\sin t$ with $\norm{w}=1$ one computes $\frac{1}{m}\frac{d^2}{dt^2}f(\gamma(t))|_{t=0}=w^\top H_u w$; thus $H_u$ is $1/m$ times the Riemannian Hessian of $f|_{\Sph^{n-1}}$ at $u$ when $g(u)=0$. When needed we write $g_\TA$, $H_\TA(u)$, etc.
+
+\begin{definition}\label{def:nondeg}
+A real eigendirection $[u]$ ($u\in\Sph^{n-1}$) is \emph{nondegenerate} if $H_u$ is invertible.
+\end{definition}
+
+Replacing $Q$ by $QO$ with $O$ orthogonal replaces $H_u$ by $O^\top H_uO$, and replacing $u$ by $-u$ replaces $H_u$ by $(-1)^mH_u$; hence nondegeneracy and $\smin(H_u)$ depend only on $[u]$. No sign or definiteness condition is imposed: maxima, minima, saddles and eigendirections with $\lambda=0$ may all be nondegenerate. Nondegenerate eigendirections are isolated, so a tensor all of whose real eigendirections are nondegenerate has finitely many.
+
+\begin{example}[A running example]\label{ex:running}
+For $c\in\R$ let $f_c(x)=x_1(x_1^2+x_2^2+x_3^2)+c(x_2^3+x_3^3)$, $m=n=3$. If $x_1=0$ and $\norm{x}=1$, then $\partial_1f_c(x)=x_2^2+x_3^2=1$, whereas the eigen-equation $\nabla f_c(x)=3\lambda x$ would require $\partial_1 f_c(x)=0$; so every eigendirection has $x_1\neq0$ and can be written $[1,z_1,z_2]$. The eigen-equations become (see \eqref{eq:Fj} below)
+\[
+ z_i\bigl(3cz_i-1-z_1^2-z_2^2\bigr)=0,\qquad i=1,2.
+\]
+Besides $z=0$, there are the solutions with one $z_i=0$ and $z_l^2-3cz_l+1=0$ for the other index, which exist iff $9c^2>4$, and those with $z_1=z_2=t$, $2t^2-3ct+1=0$, which exist iff $9c^2>8$. Hence $K_\R(f_c)=1$ for $|c|<2/3$, $K_\R=5$ for $2/3<|c|<2\sqrt2/3$, and $K_\R=7$ for $|c|>2\sqrt2/3$. At $c=2/3$ and $c=2\sqrt2/3$ two eigendirections merge into a degenerate one. We use $c=1/10$, $4/5$ and $11/10$ (with $1$, $5$ and $7$ eigendirections) throughout.
+\end{example}
+
+\subsection{Interval enclosures and the Krawczyk test}
+A \emph{box} is a product $\bX=[\underline x_1,\overline x_1]\times\dots\times[\underline x_d,\overline x_d]\subset\R^d$; its midpoint is $c(\bX)$, its half-width vector is $w(\bX)=\frac12(\overline x-\underline x)$, and $\wid(\bX)=2\norm{w(\bX)}_\infty$. For a polynomial map $F:\R^d\to\R^d$, an \emph{inclusion function} assigns to each box $\bX$ a box $[F](\bX)\supseteq F(\bX)$ and an interval matrix $[DF](\bX)\supseteq DF(\bX)$. It is \emph{convergent} if the widths of $[F](\bX)$ and $[DF](\bX)$ are bounded by a constant times $\wid(\bX)$ for $\bX$ in a bounded region. Natural interval evaluation of polynomials in exact rational arithmetic, or in floating point with outward rounding \cite{rump2010}, yields convergent inclusion functions.
+
+For a box $\bX$ with midpoint $c$ and a matrix $C\in\R^{d\times d}$, the \emph{Krawczyk operator} \cite{krawczyk1969,moore2009} is
+\begin{equation}\label{eq:krawczyk}
+ \Kraw(\bX)=c-C\,F(c)+\bigl(I-C\,[DF](\bX)\bigr)(\bX-c).
+\end{equation}
+
+\begin{theorem}[{\cite{krawczyk1969,rump1983}; see \cite[Ch.~5]{neumaier1990}}]\label{thm:krawczyk}
+If $\Kraw(\bX)\subseteq\interior\bX$, then $C$ and every matrix in $[DF](\bX)$ are nonsingular, and $F$ has exactly one zero in $\bX$; this zero lies in $\Kraw(\bX)$. Conversely, if $0\notin[F_i](\bX)$ for some $i$, then $F$ has no zero in $\bX$.
+\end{theorem}
+
+If $\Kraw(\bX)\subseteq\interior\bX$, the iteration $\bX_0=\bX$, $\bX_{t+1}=\bX_t\cap\Kraw(\bX_t)$ (with $C$ updated to an approximate inverse of $DF(c(\bX_t))$) produces arbitrarily small boxes containing the zero.
+
+%======================================================================
+\section{Projective formulation}\label{sec:formulation}
+%======================================================================
+
+\subsection{The fixed charts}
+For $j=1,\dots,n$ let $E_j\in\R^{n\times(n-1)}$ be the identity matrix $I_n$ with its $j$th column removed, and put
+\[
+ v^{(j)}(z)=e_j+E_jz\in\R^n,\qquad z\in\R^{n-1}.
+\]
+Thus $v^{(j)}(z)$ has $j$th entry $1$ and its other entries are the entries of $z$. Every $x\neq0$ has an entry with $|x_j|=\norm{x}_\infty$, and then $x/x_j=v^{(j)}(z)$ with $z\in[-1,1]^{n-1}$. Hence the $n$ cubes
+\[
+ \mathcal{C}_j=\{[v^{(j)}(z)] : z\in[-1,1]^{n-1}\},\qquad j=1,\dots,n,
+\]
+cover $\RP^{n-1}$, and their interiors are pairwise disjoint. On chart $j$ define $F_j:\R^{n-1}\to\R^{n-1}$ by
+\begin{equation}\label{eq:Fj}
+ F_{j,i}(z)=\partial_if\bigl(v\bigr)-v_i\,\partial_jf\bigl(v\bigr),\qquad v=v^{(j)}(z),\quad i\in\{1,\dots,n\}\setminus\{j\}.
+\end{equation}
+With $L_j(z)=E_j^\top-z\,e_j^\top\in\R^{(n-1)\times n}$ this reads $F_j(z)=L_j(z)\nabla f(v^{(j)}(z))$. Each $F_{j,i}$ is a polynomial of degree at most $m$ with coefficients that are integer combinations of the entries of $\TA$; in particular $F_j$ has rational coefficients whenever $\TA$ has. Its Jacobian is
+\begin{equation}\label{eq:DFj}
+ DF_j(z)=L_j(z)\,\nabla^2f(v)\,E_j-\bigl(e_j^\top\nabla f(v)\bigr)I_{n-1},\qquad v=v^{(j)}(z).
+\end{equation}
+
+\begin{proposition}\label{prop:equiv}
+Let $z\in\R^{n-1}$ and $v=v^{(j)}(z)$. Then $F_j(z)=0$ if and only if $[v]$ is a real eigendirection of $\TA$. In this case the two unit eigenvectors are $u_\pm=\pm v/\norm{v}$, with
+\begin{equation}\label{eq:recover}
+ \lambda_\pm=f(u_\pm)=(\pm1)^m\,\frac{(\TA v^{m-1})_j}{(1+\norm{z}^2)^{(m-2)/2}} .
+\end{equation}
+Every real eigendirection is represented by a zero of some $F_j$ in $[-1,1]^{n-1}$.
+\end{proposition}
+
+\begin{proof}
+Put $\mu=(\TA v^{m-1})_j$. Since $\nabla f=m\TA v^{m-1}$, $F_j(z)=0$ says $(\TA v^{m-1})_i=\mu v_i$ for $i\neq j$; as $v_j=1$ the same holds for $i=j$, so $F_j(z)=0$ iff $\TA v^{m-1}=\mu v$. Normalizing gives \eqref{eq:recover}, because $\norm{v}^2=1+\norm{z}^2$. The last statement was shown before the proposition.
+\end{proof}
+
+Note that $\lambda$ was eliminated by reading it off the $j$th equation, not by dividing by it; directions with $\lambda=0$ are zeros of $F_j$ like any others. The next result is the key structural property of the charts.
+
+\begin{theorem}\label{thm:nondeg}
+Let $F_j(z_*)=0$, $v_*=v^{(j)}(z_*)$ and $u_*=v_*/\norm{v_*}$. Then $DF_j(z_*)$ is invertible if and only if $[u_*]$ is a nondegenerate eigendirection.
+\end{theorem}
+
+\begin{proof}
+Let $\mu_*=(\TA v_*^{m-1})_j$, so $\nabla f(v_*)=m\mu_*v_*$ and $e_j^\top\nabla f(v_*)=m\mu_*$. Since $L_j(z_*)E_j=I_{n-1}$, \eqref{eq:DFj} gives
+\[
+ DF_j(z_*)=L_j(z_*)\,M_*\,E_j,\qquad M_*=\nabla^2f(v_*)-m\mu_*I_n .
+\]
+(i) $L_j(z_*)v_*=z_*-z_*=0$ and $\rank L_j(z_*)=n-1$, so $\ker L_j(z_*)=\operatorname{span}\{v_*\}$.
+(ii) By Euler's identity $\nabla^2f(v_*)v_*=(m-1)\nabla f(v_*)$, hence $M_*v_*=m(m-2)\mu_*v_*$; since $M_*$ is symmetric, $M_*$ maps $u_*^\perp$ into $u_*^\perp$.
+(iii) Because $(v_*)_j=1$, $\R^n=\operatorname{span}\{v_*\}\oplus\Range E_j$, so $\xi\mapsto w(\xi)=(I-u_*u_*^\top)E_j\xi$ is a linear bijection $\R^{n-1}\to u_*^\perp$.
+
+Write $E_j\xi=w(\xi)+\alpha v_*$. By (i) and (ii), $DF_j(z_*)\xi=L_j(z_*)M_*w(\xi)$, and $M_*w(\xi)\in u_*^\perp$. Since $\ker L_j(z_*)\cap u_*^\perp=\{0\}$, we get $DF_j(z_*)\xi=0$ iff $M_*w(\xi)=0$. Finally, the restriction of $M_*$ to $u_*^\perp$ equals $m\norm{v_*}^{m-2}\bigl((m-1)\TA u_*^{m-2}-\lambda_*I\bigr)|_{u_*^\perp}$ with $\lambda_*=f(u_*)$, whose matrix in an orthonormal basis $Q$ of $u_*^\perp$ is $m\norm{v_*}^{m-2}H_{u_*}$. By (iii), $DF_j(z_*)$ is invertible iff $H_{u_*}$ is.
+\end{proof}
+
+Proposition~\ref{prop:equiv} and Theorem~\ref{thm:nondeg} together prove Theorem~\ref{thmA}.
+
+\subsection{Tangent charts}
+For the analysis it is convenient to use charts centred at an arbitrary point of the sphere. Let $u\in\Sph^{n-1}$ and $Q$ be as in \eqref{eq:blocks}, and set
+\begin{equation}\label{eq:gnomonic}
+ v(z)=u+Qz,\qquad x(z)=\frac{v(z)}{\sqrt{1+\norm{z}^2}},\qquad z\in\R^{n-1}.
+\end{equation}
+The map $z\mapsto x(z)$ is the gnomonic projection onto the open hemisphere $\{x\in\Sph^{n-1}:u^\top x>0\}$; the geodesic distance from $u$ to $x(z)$ is $\arctan\norm{z}$. Define
+\begin{equation}\label{eq:Fu}
+ F_u(z)=p(z)-q(z)\,z,\qquad p(z)=Q^\top\TA v(z)^{m-1},\quad q(z)=u^\top\TA v(z)^{m-1}.
+\end{equation}
+If $W=[\,Q\ u\,]$ is completed to an orthogonal matrix and $\TA'$ denotes $\TA$ expressed in the basis $W$ (so that $\TA'y^m=\TA(Wy)^m$), then $v(z)=W(e_n+E_nz)$ and $F_u=\frac1m F_n^{\TA'}$. Hence Proposition~\ref{prop:equiv} and Theorem~\ref{thm:nondeg} apply verbatim to $F_u$: $F_u(z)=0$ iff $[x(z)]$ is a real eigendirection, and such a zero is regular iff the eigendirection is nondegenerate. Two further facts are immediate from the definitions:
+\begin{equation}\label{eq:origin}
+ F_u(0)=b_u,\qquad DF_u(0)=H_u,
+\end{equation}
+and, with $s=\sqrt{1+\norm{z}^2}$,
+\begin{equation}\label{eq:gradient-identity}
+ \nabla_z\bigl[f(x(z))\bigr]=m\,s^{-m}\Bigl(I-\frac{zz^\top}{s^2}\Bigr)F_u(z).
+\end{equation}
+(For \eqref{eq:gradient-identity}, differentiate $f(x(z))=s^{-m}\,(q(z)+z^\top p(z))$ and use $\nabla_z\TA v(z)^m=m\,p(z)$.) Identity \eqref{eq:gradient-identity} shows that $F_u$ is, up to a positive definite factor, the gradient of the objective in the chart; the fixed-chart residual $F_j$ satisfies the analogous identity.
+
+Thus the fixed charts and the tangent charts describe the same zero set with the same regularity properties. The fixed charts have rational data and are used by the implementation; the tangent charts are orthogonally invariant and are used for the estimates of Sections~\ref{sec:local} and~\ref{sec:conditioning}.
+
+\subsection{Taylor expansion with explicit remainder}
+Let $d=m-1$ and, for $0\leq i\leq d$, let $C_i(z)=\TA(\,\cdot\,,u^{d-i},(Qz)^i)\in\R^n$, $p_i=Q^\top C_i$ and $q_i=u^\top C_i$. Expanding $v(z)=u+Qz$ multilinearly gives $p=\sum_i\binom di p_i$, $q=\sum_i\binom di q_i$, and therefore
+\begin{equation}\label{eq:expansion}
+ F_u(z)=b_u+H_uz+R_u(z),\qquad R_u(z)=\sum_{i=2}^{d}\binom di p_i(z)-z\sum_{i=1}^{d}\binom di q_i(z).
+\end{equation}
+
+\begin{lemma}\label{lem:remainder}
+For every $u\in\Sph^{n-1}$, $r\geq0$ and $\norm{z}\leq r$,
+\[
+ \norm{R_u(z)}\leq\rho(r)\coloneqq\norm{\TA}\bigl[(1+r)^m-1-mr\bigr],\qquad
+ \norm{DR_u(z)}\leq\rho'(r)=m\norm{\TA}\bigl[(1+r)^{m-1}-1\bigr].
+\]
+Moreover, $\rho(r)\leq L_m\norm{\TA}r^2$ and $\rho'(r)\leq 2L_m\norm{\TA}r$ for $0\leq r\leq 1$, where $L_m=m(m-1)2^{m-3}$.
+\end{lemma}
+
+\begin{proof}
+By Cauchy--Schwarz, $\norm{p_i(z)}\leq\norm{\TA}r^i$ and $|q_i(z)|\leq\norm{\TA}r^i$, and similarly $\norm{Dp_i(z)}\leq i\norm{\TA}r^{i-1}$ and $\norm{D(q_i(z)z)}\leq(i+1)\norm{\TA}r^i$. Summing,
+\[
+ \norm{R_u(z)}\leq\norm{\TA}\Bigl[\textstyle\sum_{i\geq2}\binom di r^i+\sum_{i\geq1}\binom di r^{i+1}\Bigr]
+ =\norm{\TA}\bigl[(1+r)^{d+1}-1-(d+1)r\bigr],
+\]
+and the derivative bound is the termwise derivative of the same series. The last statement follows from Taylor's theorem: $(1+r)^m-1-mr=\binom m2(1+\theta r)^{m-2}r^2$ for some $\theta\in(0,1)$, and similarly for $\rho'$.
+\end{proof}
+
+\begin{remark}[Cubic tensors]\label{rem:cubic}
+For $m=3$, \eqref{eq:expansion} reads $F_u(z)=b_u+H_uz+T(z,z)-2(b_u^\top z)z-(z^\top S_uz)z$ with $T(z,z)=Q^\top\TA(Qz)^2$. Partitioning the entries of $\TA$ in the basis $[u,Q]$ by the number of tangential indices gives $\norm{T}^2=\norm{\TA}^2-a_u^2-3\norm{b_u}^2-3\norm{S_u}_F^2$, so the sharper bound $\rho_u(r)=(\norm{T}+2\norm{b_u})r^2+\norm{S_u}r^3$ is available at no extra cost.
+\end{remark}
+
+%======================================================================
+\section{Local exclusion and uniqueness tests}\label{sec:local}
+%======================================================================
+
+Let $\Ball_r=\{z\in\R^{n-1}:\norm{z}\leq r\}$; its image under $z\mapsto[x(z)]$ is the spherical cap of angular radius $\arctan r$ around $[u]$. Write $b=b_u$, $H=H_u$ and let $\rho_u$ be any function satisfying the conclusions of Lemma~\ref{lem:remainder} at $u$ (for instance $\rho_u=\rho$).
+
+\begin{theorem}\label{thm:local}
+\begin{enumerate}[label=(\alph*)]
+\item \emph{(Exclusion)} If $\norm{b}>\norm{H}r+\rho_u(r)$, then $F_u$ has no zero in $\Ball_r$.
+\item \emph{(Preconditioned exclusion)} If $H$ is invertible and $\norm{H^{-1}b}>r+\norm{H^{-1}}\rho_u(r)$, then $F_u$ has no zero in $\Ball_r$.
+\item \emph{(Uniqueness)} Let $C\in\R^{(n-1)\times(n-1)}$, $e=\norm{I-CH}$ and $\gamma=\norm{C}$. If
+\begin{equation}\label{eq:cap-unique}
+ \norm{Cb}+e\,r+\gamma\rho_u(r)<r\qquad\text{and}\qquad e+\gamma\rho_u'(r)<1,
+\end{equation}
+then $F_u$ has exactly one zero in $\Ball_r$; it lies in the interior of $\Ball_r$ and corresponds to a nondegenerate eigendirection.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+(a) For $\norm{z}\leq r$, $\norm{F_u(z)}\geq\norm{b}-\norm{H}r-\rho_u(r)>0$ by \eqref{eq:expansion}.
+(b) A zero satisfies $z=-H^{-1}b-H^{-1}R_u(z)$, whence $\norm{H^{-1}b}\leq r+\norm{H^{-1}}\rho_u(r)$.
+(c) Since $\norm{I-CH}<1$, $C$ is invertible, so the zeros of $F_u$ are the fixed points of $\Psi(z)=z-CF_u(z)=-Cb+(I-CH)z-CR_u(z)$. By \eqref{eq:cap-unique}, $\Psi$ maps $\Ball_r$ into its interior and is a contraction there; Banach's fixed point theorem gives existence and uniqueness. At the zero $z_*$, $\norm{I-C\,DF_u(z_*)}\leq e+\gamma\rho'_u(r)<1$, so $DF_u(z_*)$ is invertible, and the eigendirection is nondegenerate by Theorem~\ref{thm:nondeg}.
+\end{proof}
+
+Theorem~\ref{thm:local} works on Euclidean balls and uses only the three quantities $b_u$, $H_u$ and $\norm{\TA}$; this makes it suitable for complexity estimates. On boxes and in exact arithmetic, Theorem~\ref{thm:krawczyk} applied to $F_j$ is the more practical test. Both are used in Algorithm~1.
+
+%======================================================================
+\section{Distance to degeneracy and conditioning}\label{sec:conditioning}
+%======================================================================
+
+For $u\in\Sph^{n-1}$ let
+\[
+ \Sigma_u=\bigl\{\TB\in\Sym^m(\R^n): g_\TB(u)=0,\ \det H_\TB(u)=0\bigr\},\qquad \Sigma=\bigcup_{u\in\Sph^{n-1}}\Sigma_u .
+\]
+$\Sigma$ is the set of tensors that have a degenerate real eigendirection; it is closed because $\Sph^{n-1}$ is compact.
+
+\begin{theorem}\label{thm:distance}
+For every $\TA\in\Sym^m(\R^n)$, $m\geq3$, and every $u\in\Sph^{n-1}$,
+\begin{equation}\label{eq:dist-u}
+ \dist(\TA,\Sigma_u)^2=m\,\norm{g_\TA(u)}^2+\frac{m}{3m-2}\,\smin\bigl(H_\TA(u)\bigr)^2 .
+\end{equation}
+Consequently
+\begin{equation}\label{eq:dist}
+ \Delta(\TA)\coloneqq\dist(\TA,\Sigma)=\min_{u\in\Sph^{n-1}}\Bigl(m\,\norm{g_\TA(u)}^2+\frac{m}{3m-2}\,\smin\bigl(H_\TA(u)\bigr)^2\Bigr)^{1/2}.
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+Both sides of \eqref{eq:dist-u} are invariant under orthogonal changes of coordinates, so we may assume $u=e_1$ and $Q=[e_2,\dots,e_n]$. Decompose a perturbation $\TE\in\Sym^m(\R^n)$ according to the number of indices different from $1$: let $\delta a=\TE_{1\cdots1}$, $(\delta b)_i=\TE_{i1\cdots1}$ and $(\delta S)_{ik}=\TE_{ik1\cdots1}$ for $i,k\geq2$. Counting index positions,
+\begin{equation}\label{eq:E-decomp}
+ \norm{\TE}^2=(\delta a)^2+m\norm{\delta b}^2+\tbinom m2\norm{\delta S}_F^2+\norm{\TE_{\geq3}}^2,
+\end{equation}
+where $\TE_{\geq3}$ collects the entries with at least three indices different from $1$. These entries do not affect $g(u)$ or $H(u)$, while
+\[
+ b_{\TA+\TE}=b+\delta b,\qquad H_{\TA+\TE}=H+(m-1)\delta S-\delta a\,I .
+\]
+Hence $\TA+\TE\in\Sigma_u$ iff $\delta b=-b$ and there is a unit vector $w$ with $(m-1)\delta S\,w=(\delta a\,I-H)w$.
+
+\emph{Lower bound.} Fix $w$ and write $Hw=tw+h$ with $t=w^\top Hw$, $h\perp w$. For a unit vector $w$ and $y\in\R^{n-1}$, the minimum of $\norm{X}_F$ over symmetric $X$ with $Xw=y$ is $\bigl(2\norm{y}^2-(w^\top y)^2\bigr)^{1/2}$ (write $X$ in an orthonormal basis starting with $w$). With $y=((\delta a-t)w-h)/(m-1)$ this gives
+\[
+ \tbinom m2\norm{\delta S}_F^2\geq c\bigl((\delta a-t)^2+2\norm{h}^2\bigr),\qquad c=\frac{\binom m2}{(m-1)^2}=\frac{m}{2(m-1)} .
+\]
+Minimizing $(\delta a)^2+c(\delta a-t)^2$ over $\delta a$ gives $\frac{c}{1+c}t^2=\frac{m}{3m-2}t^2$, attained at $\delta a=\frac{m}{3m-2}t$. Since $2c=\frac{m}{m-1}\geq\frac{m}{3m-2}$,
+\[
+ \norm{\TE}^2\geq m\norm{b}^2+\frac{m}{3m-2}\bigl(t^2+\norm{h}^2\bigr)=m\norm{b}^2+\frac{m}{3m-2}\norm{Hw}^2\geq m\norm{b}^2+\frac{m}{3m-2}\smin(H)^2 .
+\]
+\emph{Attainment.} Let $w$ be a unit eigenvector of $H$ with eigenvalue $t$, $|t|=\smin(H)$, and define $\TE$ by $\delta b=-b$, $\delta a=\frac{m}{3m-2}t$, $\delta S=-\frac{2t}{3m-2}ww^\top$ and $\TE_{\geq3}=0$. Then $(m-1)\delta S w=(\delta a-t)w$, so $\TA+\TE\in\Sigma_u$, and by \eqref{eq:E-decomp} $\norm{\TE}^2=m\norm{b}^2+\frac{m^2+2m(m-1)}{(3m-2)^2}t^2=m\norm{b}^2+\frac{m}{3m-2}t^2$.
+
+Finally, $\norm{g_\TA(u)}=\norm{b_u}$ and $\smin(H_\TA(u))$ depend continuously on $u$, so \eqref{eq:dist} follows from \eqref{eq:dist-u} and compactness.
+\end{proof}
+
+For cubic tensors \eqref{eq:dist-u} reads $\dist(\TA,\Sigma_u)^2=3\norm{g(u)}^2+\frac37\smin(H(u))^2$. The two terms have a transparent meaning: the first is the cost of making $u$ an eigenvector, the second the cost of making the Hessian at $u$ singular, and the coefficient $\frac{m}{3m-2}$ reflects that the cheapest way to do the latter is to perturb the eigenvalue $a_u$ and the Hessian block $S_u$ simultaneously.
+
+\begin{corollary}\label{cor:distance}
+\begin{enumerate}[label=(\roman*)]
+\item $\Delta(\TA)>0$ if and only if every real eigendirection of $\TA$ is nondegenerate.
+\item If $\norm{\TE}<\Delta(\TA)$, then $K_\R(\TA+\TE)=K_\R(\TA)$, and all real eigendirections of $\TA+\TE$ are nondegenerate.
+\item $\Delta(\TA)\leq\sqrt{m^3/(3m-2)}\;\norm{\TA}$; hence $\kappa(\TA)\coloneqq\norm{\TA}/\Delta(\TA)\geq\sqrt{(3m-2)/m^3}$.
+\end{enumerate}
+\end{corollary}
+
+\begin{proof}
+(i) The minimum in \eqref{eq:dist} vanishes iff some $u$ has $g(u)=0$ and $\smin(H_u)=0$.
+(ii) Every tensor $\TA+\tau\TE$, $\tau\in[0,1]$, lies at distance less than $\Delta(\TA)$ from $\TA$ and hence outside $\Sigma$. Thus the set $Z=\{(\tau,[u]):g_{\TA+\tau\TE}(u)=0\}\subset[0,1]\times\RP^{n-1}$ is compact and, by Theorem~\ref{thm:nondeg} and the implicit function theorem, a smooth curve on which the projection to $\tau$ is a local diffeomorphism. A compact one-manifold with this property is a finite union of arcs, each projecting diffeomorphically onto $[0,1]$, so the number of points over $\tau$ is constant.
+(iii) Let $u$ maximize $|f|$ on $\Sph^{n-1}$; then $g(u)=0$, and $\norm{H_u}\leq(m-1)\norm{S_u}+|a_u|\leq m\norm{\TA}$, so \eqref{eq:dist-u} gives $\Delta(\TA)^2\leq\frac{m}{3m-2}m^2\norm{\TA}^2$.
+\end{proof}
+
+In Example~\ref{ex:running}, $\Delta(f_c)\to0$ as $c\to2/3$ or $c\to2\sqrt2/3$, where pairs of eigendirections are born. The next theorem converts a lower bound on $\Delta(\TA)$ into a uniform radius at which the tests of Theorem~\ref{thm:local} are guaranteed to succeed.
+
+\begin{theorem}\label{thm:radius}
+Assume $\Delta=\Delta(\TA)>0$ and set
+\begin{equation}\label{eq:r0}
+ r_0=\min\Bigl\{\frac12,\ \frac{\Delta}{2\sqrt{2m}\,(m+L_m)\norm{\TA}},\ \frac{\Delta}{16L_m\norm{\TA}}\Bigr\}.
+\end{equation}
+For every $u\in\Sph^{n-1}$ and every $0<r\leq r_0$, either Theorem~\ref{thm:local}(a) or (b) shows that $F_u$ has no zero in $\Ball_r$, or Theorem~\ref{thm:local}(c) with $C=H_u^{-1}$ shows that $F_u$ has exactly one zero in $\Ball_{2r}$.
+\end{theorem}
+
+\begin{proof}
+Let $b=b_u$, $H=H_u$, $\mu=\smin(H)$ and $\alpha=\frac{m}{3m-2}$. By \eqref{eq:dist}, $m\norm{b}^2+\alpha\mu^2\geq\Delta^2$. We use Lemma~\ref{lem:remainder} with $r\leq 2r\leq1$ and $\norm{H}\leq m\norm{\TA}$.
+
+\emph{Case $\norm b\geq\Delta/\sqrt{2m}$.} Then $\norm{H}r+\rho(r)\leq(m+L_m)\norm{\TA}r\leq\Delta/(2\sqrt{2m})<\norm{b}$, and (a) applies.
+
+\emph{Case $\norm b<\Delta/\sqrt{2m}$.} Then $\alpha\mu^2>\Delta^2/2$, and since $2\alpha<1$ for $m\geq3$ we get $\mu>\Delta$, i.e.\ $\eta=\norm{H^{-1}}<1/\Delta$. By the choice of $r_0$, $\eta\rho(r)\leq r/16$, $\eta\rho(2r)\leq r/4$ and $\eta\rho'(2r)\leq1/4$. Let $\beta=\norm{H^{-1}b}$. If $\beta>3r/2$, then $\beta>r+\eta\rho(r)$ and (b) applies. If $\beta\leq3r/2$, then with $C=H^{-1}$ (so $e=0$, $\gamma=\eta$) we have $\beta+\eta\rho(2r)\leq7r/4<2r$ and $\eta\rho'(2r)<1$, so (c) applies on $\Ball_{2r}$.
+\end{proof}
+
+%======================================================================
+\section{A certified subdivision algorithm}\label{sec:algorithm}
+%======================================================================
+
+\subsection{The algorithm}
+A \emph{certified region} is a pair $(\mathcal{U},\mathcal{I})$ of subsets $\mathcal I\subseteq\mathcal U\subseteq\RP^{n-1}$ such that $\mathcal U$ contains exactly one real eigendirection of $\TA$, this eigendirection is nondegenerate, and it lies in $\mathcal I$ and in the interior of $\mathcal U$. In the algorithm, $\mathcal U$ is either the image $[v^{(j)}(\bU)]$ of a box $\bU$ in chart $j$ certified by Theorem~\ref{thm:krawczyk}, or a cap $[x(\Ball_r)]$ around some $u$ certified by Theorem~\ref{thm:local}(c); the \emph{inner enclosure} $\mathcal I$ is a smaller box or cap obtained by iterating the Krawczyk operator or the contraction $\Psi$.
+
+For a box $\bX\subseteq[-1,1]^{n-1}$ in chart $j$ with midpoint $c$ and largest half-width $h$, put
+\begin{equation}\label{eq:box-cap}
+ u_\bX=\frac{v^{(j)}(c)}{\norm{v^{(j)}(c)}},\qquad \eta_\bX=\sqrt{n-1}\,h,\qquad r_\bX=\frac{\eta_\bX}{\norm{v^{(j)}(c)}-\eta_\bX}.
+\end{equation}
+
+\begin{lemma}\label{lem:box-cap}
+If $\eta_\bX\leq\frac12$, then every $v\in v^{(j)}(\bX)$ satisfies $u_\bX^\top v>0$, and its coordinate in the tangent chart at $u_\bX$, namely $z'=Q^\top v/(u_\bX^\top v)$, satisfies $\norm{z'}\leq r_\bX\leq2\eta_\bX$. In other words, $[v^{(j)}(\bX)]$ is contained in the cap $[x(\Ball_{r_\bX})]$ around $u_\bX$.
+\end{lemma}
+
+\begin{proof}
+Write $v=v^{(j)}(c)+\delta$ with $\delta=E_j(z-c)$, so $\norm\delta\leq\eta_\bX$. Then $u_\bX^\top v\geq\norm{v^{(j)}(c)}-\eta_\bX\geq1-\frac12>0$, and $Q^\top v=Q^\top\delta$ has norm at most $\eta_\bX$. Since $\norm{v^{(j)}(c)}\geq1$, $r_\bX\leq\eta_\bX/(1-\eta_\bX)\leq2\eta_\bX$.
+\end{proof}
+
+\begin{figure}[htbp]
+\centering
+\fbox{\begin{minipage}{0.95\linewidth}\small
+\textbf{Algorithm 1} (certified subdivision on the projective atlas)\\[2pt]
+\textbf{Input:} $\TA\in\Sym^m(\R^n)$; a choice of exclusion tests $\mathsf{E}$ and uniqueness tests $\mathsf{U}$ (below); a budget.\\
+\textbf{Output:} \texttt{COMPLETE} and a list of certified regions in bijection with the real eigendirections of $\TA$; or \texttt{UNRESOLVED}.
+\begin{enumerate}[label=\arabic*.,leftmargin=1.5em]
+\item For $j=1,\dots,n$, push $(j,[-1,1]^{n-1})$ onto a queue $\mathcal Q$. Set $\mathcal R=\emptyset$.
+\item While $\mathcal Q\neq\emptyset$ and the budget is not exhausted, pop $(j,\bX)$ and do:
+ \begin{enumerate}[label=(\alph*),leftmargin=1.5em]
+ \item \emph{Covered:} if $[v^{(j)}(\bX)]\subseteq\mathcal U$ for some $(\mathcal U,\mathcal I)\in\mathcal R$ (checked sufficiently, e.g.\ by box inclusion in the same chart), discard $\bX$.
+ \item \emph{Excluded:} if a test in $\mathsf E$ proves that $\bX$ contains no zero of $F_j$, discard $\bX$.
+ \item \emph{Unique:} if a test in $\mathsf U$ produces a certified region $(\mathcal U,\mathcal I)$ with $[v^{(j)}(\bX)]\subseteq\mathcal U$, add it to $\mathcal R$ and discard $\bX$.
+ \item Otherwise bisect $\bX$ along a longest edge and push both halves onto $\mathcal Q$.
+ \end{enumerate}
+\item If $\mathcal Q\neq\emptyset$, return \texttt{UNRESOLVED}.
+\item \emph{Merge and separate:} repeat until every pair of regions in $\mathcal R$ has been resolved: refine the inner enclosures; merge $(\mathcal U_a,\mathcal I_a)$ and $(\mathcal U_b,\mathcal I_b)$ if $\mathcal I_a\subseteq\mathcal U_b$; declare them distinct if $\mathcal I_a\cap\mathcal I_b=\emptyset$ in $\RP^{n-1}$ (checked e.g.\ by disjoint enclosures of the projectors $vv^\top/v^\top v$).
+\item Return \texttt{COMPLETE} and one representative per class; eigenpairs are recovered by \eqref{eq:recover}.
+\end{enumerate}
+\textbf{Tests.}
+$\mathsf E_{\rm int}$: $0\notin[F_{j,i}](\bX)$ for some $i$.\quad
+$\mathsf U_{\rm int}$: $\Kraw(\widetilde\bX)\subseteq\interior\widetilde\bX$ for the doubled box $\widetilde\bX=c+2(\bX-c)$, with $C=DF_j(c)^{-1}$; then $\mathcal U=[v^{(j)}(\widetilde\bX)]$.\\
+$\mathsf E_{\rm cap}$: Theorem~\ref{thm:local}(a) or (b) at $u_\bX$ with $r=r_\bX$ (requires $\eta_\bX\leq\frac12$).\quad
+$\mathsf U_{\rm cap}$: Theorem~\ref{thm:local}(c) at $u_\bX$ with $r=2r_\bX$ and $C=H_{u_\bX}^{-1}$; then $\mathcal U=[x(\Ball_{2r_\bX})]$.
+\end{minipage}}
+\end{figure}
+
+The interval tests $\mathsf E_{\rm int}$, $\mathsf U_{\rm int}$ can be carried out exactly over $\Q$ when $\TA$ has rational entries; this is what our implementation does. The cap tests require an orthonormal frame at $u_\bX$ and are stated in exact real arithmetic (or in rigorous ball arithmetic); they are what makes a complexity analysis in terms of $\Delta(\TA)$ possible. Any combination of tests may be used, and adding tests never invalidates the guarantees below.
+
+\subsection{Correctness and termination}
+
+\begin{theorem}[Soundness]\label{thm:sound}
+With any choice of tests, if Algorithm~1 returns \texttt{COMPLETE}, then the returned classes are in bijection with the real eigendirections of $\TA$, and every real eigendirection of $\TA$ is nondegenerate.
+\end{theorem}
+
+\begin{proof}
+Let $[u]$ be a real eigendirection. By Proposition~\ref{prop:equiv} it lies in some chart cube, and at every stage some box in the queue (or some discarded box) contains it. Boxes containing it are never excluded, because exclusion tests are rigorous. Since the queue is empty at the end, some box containing $[u]$ was discarded in step 2(a) or 2(c), so $[u]\in\mathcal U$ for some $(\mathcal U,\mathcal I)\in\mathcal R$; in particular $[u]$ is nondegenerate. If $\mathcal I_a\subseteq\mathcal U_b$, the eigendirection of region $a$ lies in $\mathcal U_b$, which contains only one, so the two regions describe the same eigendirection; if $\mathcal I_a\cap\mathcal I_b=\emptyset$, they describe different ones. Hence classes correspond bijectively to eigendirections.
+\end{proof}
+
+\begin{theorem}[Termination of the interval variant]\label{thm:terminate}
+Assume $\Delta(\TA)>0$, use the tests $\mathsf E_{\rm int}$, $\mathsf U_{\rm int}$ with convergent inclusion functions in exact arithmetic, and no budget. Then Algorithm~1 terminates and returns \texttt{COMPLETE}.
+\end{theorem}
+
+\begin{proof}
+Suppose step 2 does not terminate. By K\"onig's lemma there is an infinite nested sequence of boxes $\bX_t$ in one chart $j$, each obtained from the previous one by bisection. Longest-edge bisection keeps the ratio of the largest to the smallest half-width at most $2$, and $\wid(\bX_t)\to0$, so $\bX_t$ shrinks to a point $z_*$.
+
+If $F_j(z_*)\neq0$, convergence of the inclusion function gives $0\notin[F_{j,i}](\bX_t)$ for some $i$ and all large $t$, a contradiction. If $F_j(z_*)=0$, then $DF_j(z_*)$ is invertible by Theorem~\ref{thm:nondeg}, so $C_t=DF_j(c_t)^{-1}$ exists for large $t$, where $c_t$ is the midpoint and $w_t$ the half-width vector of $\bX_t$. The Newton point $N_t=c_t-C_tF_j(c_t)$ satisfies $\norm{N_t-z_*}_\infty=O(\norm{w_t}_\infty^2)$, and $|z_{*,k}-c_{t,k}|\leq w_{t,k}$; hence $|N_{t,k}-c_{t,k}|\leq w_{t,k}+O(\norm{w_t}_\infty^2)$. On the doubled box $\widetilde\bX_t$, the entries of $I-C_t[DF_j](\widetilde\bX_t)$ are $O(\norm{w_t}_\infty)$, so the second term of \eqref{eq:krawczyk} has half-widths $O(\norm{w_t}_\infty^2)$. Since $w_{t,k}\geq\frac12\norm{w_t}_\infty$, we get $\Kraw(\widetilde\bX_t)\subseteq\interior\widetilde\bX_t$ for large $t$, so $\bX_t$ would have been discarded in step 2(c), a contradiction.
+
+Thus step 2 terminates. All regions in $\mathcal R$ contain one of the finitely many eigendirections in their interior, and the inner enclosures converge to these points under refinement. Two regions with the same eigendirection therefore eventually satisfy $\mathcal I_a\subseteq\mathcal U_b$, and two regions with different eigendirections eventually have disjoint inner enclosures, so step 4 terminates.
+\end{proof}
+
+\subsection{Complexity in terms of the condition number}
+
+\begin{theorem}[Complexity of the cap variant]\label{thm:complexity}
+Assume $\Delta(\TA)>0$ and use the tests $\mathsf E_{\rm cap}$, $\mathsf U_{\rm cap}$ (possibly together with others). Then step 2 of Algorithm~1 terminates after processing fewer than
+\[
+ 2n\Bigl(\frac{4\sqrt{n-1}}{r_0}\Bigr)^{n-1}\leq 2n\bigl(C_m\sqrt{n-1}\,\kappa(\TA)\bigr)^{n-1}
+\]
+boxes, where $r_0$ is given by \eqref{eq:r0} and $C_m=4/c_m$ with $c_m=\min\{\frac12\sqrt{(3m-2)/m^3},\ (2\sqrt{2m}(m+L_m))^{-1},\ (16L_m)^{-1}\}$.
+\end{theorem}
+
+\begin{proof}
+Let $\bX$ be a box with largest half-width $h\leq r_0/(2\sqrt{n-1})$. Then $\eta_\bX\leq r_0/2\leq\frac14$, and Lemma~\ref{lem:box-cap} gives $r_\bX\leq2\eta_\bX\leq r_0$ and $[v^{(j)}(\bX)]\subseteq[x(\Ball_{r_\bX})]$. By Theorem~\ref{thm:radius} at $u=u_\bX$ and $r=r_\bX$, either $\mathsf E_{\rm cap}$ excludes $\bX$, or $\mathsf U_{\rm cap}$ certifies the cap $[x(\Ball_{2r_\bX})]\supseteq[v^{(j)}(\bX)]$. Either way $\bX$ is not bisected.
+
+Let $\ell_*$ be the least integer with $2^{-\ell_*}\leq r_0/(2\sqrt{n-1})$. Under longest-edge bisection of $[-1,1]^{n-1}$, all boxes at depth $(n-1)\ell_*$ are cubes of half-width $2^{-\ell_*}$; hence no box at that depth is bisected, and the tree in each chart has fewer than $2^{(n-1)\ell_*+1}$ nodes. Since $2^{\ell_*}<4\sqrt{n-1}/r_0$, the first bound follows. For the second, use Corollary~\ref{cor:distance}(iii): $\frac12\geq\frac12\sqrt{(3m-2)/m^3}\,\kappa(\TA)^{-1}$, so $r_0\geq c_m/\kappa(\TA)$.
+\end{proof}
+
+Theorems~\ref{thm:sound}--\ref{thm:complexity} prove Theorem~\ref{thmC}.
+
+\begin{remark}\label{rem:complexity}
+(i) Theorem~\ref{thm:complexity} applies to the cap variant. For the interval variant used in our experiments we only prove termination (Theorem~\ref{thm:terminate}); running both kinds of tests yields both guarantees.
+(ii) The bound is polynomial in $\kappa(\TA)$ for fixed $n$ but exponential in $n$. This is the same phenomenon as in grid methods for counting real zeros of general polynomial systems \cite{ckmw2008,burgisser2013}. It is intrinsic to subdividing an $(n-1)$-dimensional space down to a resolution proportional to $1/\kappa(\TA)$; Section~\ref{sec:reduction} shows how structure can reduce the dimension that has to be subdivided. We do not know whether the exponent $n-1$ is necessary for every certified algorithm.
+(iii) The cost of step 4 is polynomial in the number of certified regions, which is at most the number of leaves.
+\end{remark}
+
+%======================================================================
+\section{Dimension reduction for structured tensors}\label{sec:reduction}
+%======================================================================
+
+\subsection{The model}
+In this section indices run from $0$ to $n-1$, and we write $x=(x_0,y,\xi)\in\R\times\R^k\times\R^{n-k-1}$ with $1\leq k\leq n-2$. We consider cubic forms
+\begin{equation}\label{eq:model}
+ f(x)=\TA x^3=x_0\norm{x}^2+C(y)+\TE x^3,
+\end{equation}
+where $C$ is a cubic form in $y$ with $|C(y)|\leq\Gamma\norm{y}^3$, and $\TE\in\Sym^3(\R^n)$ is arbitrary with $\norm{\TE}\leq\varepsilon$. We assume that $\TA$ is \emph{given} in these coordinates together with the bound $\varepsilon$; if $\TA=\TA_0+\TE$ where $\TA_0$ has the form $x_0\norm x^2+C(y)$ in some orthonormal frame, one first changes to that frame, which does not change $\norm{\TE}$. A leading term $h\,x_0\norm{x}^2$ with $h>0$ is reduced to \eqref{eq:model} by scaling.
+
+Model \eqref{eq:model} is not a low-rank model in disguise:
+
+\begin{proposition}\label{prop:fullrank}
+If $\varepsilon<1/3$, every unfolding of $\TA$ in \eqref{eq:model} has rank $n$.
+\end{proposition}
+
+\begin{proof}
+In the mode-$1$ unfolding, the $n\times n$ submatrix with column indices $(0,j)$, $0\leq j\leq n-1$, equals $\diag(1,\frac13,\dots,\frac13)+E_0$ with $\norm{E_0}\leq\norm{\TE}\leq\varepsilon$, because $C$ does not involve $x_0$. By Weyl's inequality its smallest singular value is at least $\frac13-\varepsilon>0$. The other unfoldings agree by symmetry.
+\end{proof}
+
+Thus exact Tucker reduction \cite{jiang2017} does not apply: every coordinate genuinely interacts with every other.
+
+\subsection{Localization and block structure}
+
+\begin{lemma}\label{lem:localize}
+Let $\varepsilon<1/3$. Every real eigendirection of \eqref{eq:model} has $x_0\neq0$, and in the chart $x=x_0(1,z,w)$, $z\in\R^k$, $w\in\R^{n-k-1}$, it satisfies $\norm{z}<\tau_*$, where
+\begin{equation}\label{eq:tau}
+ \tau_*=\frac{1+3\Gamma+3\varepsilon}{1-3\varepsilon}.
+\end{equation}
+\end{lemma}
+
+\begin{proof}
+On $\Sph^{n-1}$, $f$ agrees with $\tilde f(x)=x_0+C(y)+\TE x^3$, so the eigenvectors are the critical points of $\tilde f|_{\Sph^{n-1}}$, i.e.\ the unit $x$ with $\nabla\tilde f(x)=\nu x$ for some $\nu$. The $x_0$-component reads $1+3(\TE x^2)_0=\nu x_0$, and $|3(\TE x^2)_0|\leq3\varepsilon<1$; hence $x_0\neq0$. By Euler's identity, $\nu=x^\top\nabla\tilde f(x)=x_0+3C(y)+3\TE x^3$, so $|\nu|\leq1+3\Gamma+3\varepsilon$ and $|x_0|\geq(1-3\varepsilon)/(1+3\Gamma+3\varepsilon)$. Finally $\norm{z}=\norm{y}/|x_0|<1/|x_0|$.
+\end{proof}
+
+In the chart $v=(1,z,w)$ write $S=\norm{v}^2=1+\norm z^2+\norm w^2$, $p=\TE v^2=(p_0,p_z,p_w)$ and $D=S+3p_0$. The equations \eqref{eq:Fj} for $j=0$ are $\partial_if(v)-v_i\partial_0f(v)=0$, $i\geq1$. Since $\partial_i(x_0\norm x^2)=2x_0x_i$ and $\partial_0(x_0\norm x^2)=\norm x^2+2x_0^2$, the terms $2v_i$ cancel and the system becomes
+\begin{equation}\label{eq:block}
+ F_z(z,w)\coloneqq\nabla C(z)-Dz+3p_z=0,\qquad F_w(z,w)\coloneqq-Dw+3p_w=0 .
+\end{equation}
+As $D\geq(1-3\varepsilon)S>0$, the second equation is equivalent to the fixed-point equation
+\begin{equation}\label{eq:fixed-point}
+ w=T_z(w)\coloneqq\frac{3p_w}{S+3p_0}.
+\end{equation}
+
+\subsection{The implicit fiber}
+
+\begin{theorem}\label{thm:fiber}
+Let $0\leq\varepsilon\leq3/40$ and put
+\[
+ r_f=\frac{3\varepsilon}{1-3\varepsilon},\qquad L_w=\frac{6\varepsilon}{(1-3\varepsilon)^3},\qquad L_z=\frac{12\varepsilon}{(1-3\varepsilon)^2}.
+\]
+Then $L_w<1$, and for every $z\in\R^k$ equation \eqref{eq:fixed-point} has exactly one solution $w=\phi(z)$ in $\R^{n-k-1}$. The map $\phi:\R^k\to\R^{n-k-1}$ is smooth, and
+\begin{equation}\label{eq:phi-bounds}
+ \norm{\phi(z)}\leq r_f,\qquad \norm{D\phi(z)}\leq\frac{L_z}{\sqrt{1+\norm z^2}-L_w}\leq d_f\coloneqq\frac{L_z}{1-L_w}.
+\end{equation}
+None of these constants depends on $n$ or on $k$.
+\end{theorem}
+
+\begin{proof}
+For all $(z,w)$ we have $\norm{3p_w}\leq3\varepsilon S$ and $D\geq(1-3\varepsilon)S$, so $T_z$ maps all of $\R^{n-k-1}$ into the ball $\Ball_{r_f}$; in particular every fixed point lies in $\Ball_{r_f}$. Next, $\norm{D(3p_w)}\leq6\varepsilon\sqrt S$ and $\norm{\nabla D}\leq2(1+3\varepsilon)\sqrt S$ with respect to $(z,w)$. The quotient rule gives, on all of $\R^k\times\R^{n-k-1}$,
+\[
+ \norm{DT}\leq\frac{6\varepsilon}{(1-3\varepsilon)\sqrt S}+\frac{3\varepsilon S\cdot2(1+3\varepsilon)\sqrt S}{(1-3\varepsilon)^2S^2}=\frac{L_z}{\sqrt S}.
+\]
+For the derivative in $w$ alone and $w\in\Ball_{r_f}$ we may use $\norm{\nabla_wS}=2\norm w\leq2r_f$, which gives $\norm{\nabla_wD}\leq2r_f+6\varepsilon\sqrt S$ and
+\[
+ \norm{D_wT_z(w)}\leq\frac{6\varepsilon}{(1-3\varepsilon)\sqrt S}+\frac{3\varepsilon S(2r_f+6\varepsilon\sqrt S)}{(1-3\varepsilon)^2S^2}
+ =\frac{6\varepsilon}{(1-3\varepsilon)^2\sqrt S}+\frac{18\varepsilon^2}{(1-3\varepsilon)^3S}\leq\frac{L_w}{\sqrt S},
+\]
+using $S\geq1$. At $\varepsilon=3/40$, $L_w=28800/29791<1$, and $L_w$ is increasing in $\varepsilon$. Hence $T_z$ is a contraction of the complete metric space $\Ball_{r_f}$ into itself and has a unique fixed point $\phi(z)$, which by the first step is its unique fixed point in $\R^{n-k-1}$. Smoothness and $D\phi=(I-D_wT)^{-1}D_zT$ follow from the implicit function theorem, and \eqref{eq:phi-bounds} follows from $\sqrt S\geq\sqrt{1+\norm z^2}$.
+\end{proof}
+
+For $\varepsilon\leq1/24$ one has the simpler global bound $\norm{DT}\leq L_z\leq32/49$, so that $T_z$ is a contraction on the whole space.
+
+\begin{theorem}\label{thm:bijection}
+Under the hypotheses of Theorem~\ref{thm:fiber}, let $R(z)=F_z(z,\phi(z))$. The map
+\[
+ z\longmapsto\bigl[(1,z,\phi(z))\bigr]
+\]
+is a bijection from the zero set of $R$ onto the set of real eigendirections of $\TA$; all zeros of $R$ lie in the ball $\norm z<\tau_*$. Moreover, $[(1,z_*,\phi(z_*))]$ is nondegenerate if and only if $DR(z_*)$ is invertible.
+\end{theorem}
+
+\begin{proof}
+By Lemma~\ref{lem:localize} every eigendirection is $[(1,z,w)]$ for a unique $(z,w)$ solving \eqref{eq:block}, and by Theorem~\ref{thm:fiber} the solutions of \eqref{eq:block} are exactly the pairs $(z,\phi(z))$ with $R(z)=0$; Lemma~\ref{lem:localize} also gives $\norm z<\tau_*$. On the fiber $w=\phi(z)$ we have $F_w=-D\,(w-T_z(w))$ with $w-T_z(w)=0$, hence
+\[
+ D_wF_w(z,\phi(z))=-D\,\bigl(I-D_wT_z(\phi(z))\bigr),
+\]
+which is invertible because $\norm{D_wT_z}\leq L_w<1$. Differentiating $F_w(z,\phi(z))=0$ shows that $DR(z)$ is the Schur complement of $D_wF_w$ in the full Jacobian of $(F_z,F_w)$, so the full Jacobian is invertible iff $DR(z)$ is. By Theorem~\ref{thm:nondeg} the former is equivalent to nondegeneracy.
+\end{proof}
+
+Theorems~\ref{thm:fiber} and~\ref{thm:bijection} prove Theorem~\ref{thmD}.
+
+\subsection{Enclosures that are uniform in the dimension}
+The reduced system $R$ depends on the unknown $\TE$ only through a perturbation of an explicit polynomial. Write
+\[
+ R(z)=R_0(z)+h(z),\qquad R_0(z)=\nabla C(z)-(1+\norm z^2)z,\qquad h(z)=-\norm{\phi(z)}^2z+3\bigl(p_z-p_0z\bigr),
+\]
+where $p=\TE v^2$ is evaluated at $v=(1,z,\phi(z))$.
+
+\begin{proposition}\label{prop:uniform}
+Let $\bX\subseteq\R^k$ be a box, $B=\sup_{z\in\bX}\norm z$, $\underline s=\inf_{z\in\bX}\sqrt{1+\norm z^2}$, $U=1+B^2+r_f^2$ and $d_{\rm loc}=L_z/(\underline s-L_w)$. Then for every $\TE$ with $\norm\TE\leq\varepsilon\leq3/40$, every $n\geq k+1$ and every $z\in\bX$,
+\begin{align*}
+ \norm{h(z)}&\leq e_0\coloneqq r_f^2B+3\varepsilon U\sqrt{1+B^2},\\
+ \norm{Dh(z)}&\leq e_1\coloneqq r_f^2+2r_fBd_{\rm loc}+6\varepsilon\sqrt U\sqrt{1+d_{\rm loc}^2}\sqrt{1+B^2}+3\varepsilon U .
+\end{align*}
+Consequently $[R](\bX)\coloneqq[R_0](\bX)+[-e_0,e_0]^k$ and $[DR](\bX)\coloneqq[DR_0](\bX)+[-e_1,e_1]^{k\times k}$ are inclusion functions for $R$ and $DR$ that are valid simultaneously for all such $\TE$ and all $n$.
+\end{proposition}
+
+\begin{proof}
+Note $p_z-p_0z=[-z,I_k,0]\,p$ and $\norm{[-z,I_k,0]}=\sqrt{1+\norm z^2}$. With $v=(1,z,\phi(z))$ we have $\norm v^2\leq U$, $\norm p\leq\varepsilon\norm v^2$, $\norm{Dp}\leq2\varepsilon\norm v$, $\norm{Dv}=\norm{(I,D\phi)}\leq\sqrt{1+d_{\rm loc}^2}$ and $\norm{\phi}\leq r_f$ by Theorem~\ref{thm:fiber}. The bound on $h$ is immediate; for $Dh$, differentiate $-\norm\phi^2z$ (giving the first two terms), $3[-z,I_k,0]p(v(z))$ (third term), and the explicit dependence of $[-z,I_k,0]$ on $z$ (last term).
+\end{proof}
+
+Combining Proposition~\ref{prop:uniform} with Theorem~\ref{thm:krawczyk} on boxes in $[-\tau_*,\tau_*]^k$ gives exclusion and uniqueness certificates that hold for the entire perturbation ball in every dimension. Since $e_0>0$ does not shrink with the box, a Krawczyk box must be neither too large nor too small: in the condition $\Kraw(\bX)\subseteq\interior\bX$ the constant term contributes a half-width of order $\norm{C}e_0$. Boxes are therefore centred at approximate zeros of $R_0$ before the remainder of $[-\tau_*,\tau_*]^k$ is covered by bisection.
+
+\begin{proposition}[Lifting]\label{prop:lift}
+Let $z_*$ be a zero of $R$ with $\norm{z_*-\hat z}\leq\delta$, let $\hat w\in\R^{n-k-1}$, and put $e_f=\norm{\hat w-T_{\hat z}(\hat w)}/(1-L_w)$. With $x_*=v_*/\norm{v_*}$, $v_*=(1,z_*,\phi(z_*))$, and $\hat x=\hat v/\norm{\hat v}$, $\hat v=(1,\hat z,\hat w)$,
+\[
+ \norm{x_*-\hat x}\leq\bigl(\delta^2+(d_f\delta+e_f)^2\bigr)^{1/2},\qquad |f(x_*)-f(\hat x)|\leq3\norm{\TA}\,\norm{x_*-\hat x}.
+\]
+\end{proposition}
+
+\begin{proof}
+By the Banach a posteriori estimate, $\norm{\hat w-\phi(\hat z)}\leq e_f$, and $\norm{\phi(z_*)-\phi(\hat z)}\leq d_f\delta$. The map $v\mapsto v/\norm v$ is $1$-Lipschitz on the convex set $\{v_0=1\}$, where $\norm v\geq1$. The last bound holds because $\norm{\nabla f}\leq3\norm\TA$ on the unit ball.
+\end{proof}
+
+Computing a numerical eigenpair from a zero of $R$ thus costs a few fixed-point iterations \eqref{eq:fixed-point}, each a contraction of $\TE$ with a vector, i.e.\ $O(n^3)$ operations, linear in the size of the input. Appendix~\ref{app:odd} extends Theorems~\ref{thm:fiber} and~\ref{thm:bijection} to every odd order $m$ under $\varepsilon\leq1/(4m(m-1))$.
+
+%======================================================================
+\section{Numerical experiments}\label{sec:experiments}
+%======================================================================
+
+The experiments are designed to illustrate the theorems, not to rank methods: each subsection corresponds to one of Theorems~\ref{thmC} and~\ref{thmD}.
+
+\subsection{Setup}
+Algorithm~1 with the interval tests $\mathsf E_{\rm int}$, $\mathsf U_{\rm int}$ and the reduced certification of Section~\ref{sec:reduction} are implemented in the Python package \texttt{prism}. All interval computations, Krawczyk tests, merge and separation steps use exact rational arithmetic (\texttt{fractions.Fraction}); square roots in Proposition~\ref{prop:uniform} are replaced by rational upper or lower bounds as appropriate. Every certificate (the tree of excluded and covered boxes together with the certified regions) is stored and re-checked by an independent replay routine. Timings are single-threaded on an Intel Core i7-12700H under Windows~11 with Python~3.13, NumPy~2.4, SciPy~1.18 and CVXPY~1.9.
+
+For orientation we also ran two reference methods on the same inputs, re-implemented by us in the same environment:
+(i) \emph{homotopy continuation} following \cite{chen2016}, tracking all $N_{m,n}$ paths from a diagonal start system with a predictor--corrector scheme in floating point, followed by Krawczyk certification of the \emph{real} endpoints; and
+(ii) the \emph{sequential semidefinite method} of \cite[Algorithm~3.6]{cui2014}, with relaxation orders $N\leq5$, cut parameter $\delta=10^{-3}$, solver tolerance $10^{-9}$ (Clarabel), and eigenvector extraction as in \cite{henrion2009}.
+These implementations are not as optimized as the original software, and the homotopy baseline certifies only real endpoints, so it does not by itself prove completeness. Timings should be read with this in mind; the qualitative behaviour is what matters.
+
+\subsection{Unstructured benchmarks}
+Table~\ref{tab:general} lists thirteen tensors with $m\in\{3,4,5\}$ and $n\in\{2,3,4\}$: the running example $f_c$; diagonal forms $\sum x_i^m$; the quartics $Q_{\rm diag}=x_1^4+2x_2^4+3x_3^4$ and $Q_a=2x_1^4+3x_2^4+5x_3^4+4ax_1^2x_2x_3$ of \cite[Examples~4.1, 4.3]{cui2014}; the dense quartic $\TA_{\rm KR}$ of \cite[Example~3.5]{kolda2011}, which has two eigenvalues $0.2682$ and $0.2628$ close together; and $3x_1x_2^2$, whose eigendirection $[1,0]$ has $\lambda=0$ and $H=2$. The exact counts $K_\R$ (eigendirections) and $L_\R$ (distinct signed eigenvalues) are known analytically.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.3pt}
+\caption{Unstructured benchmarks. Algorithm~1: number of eigendirections certified, boxes processed, time. Homotopy: number of paths $N_{m,n}$, real eigendirections certified, time. SDP: maximal relaxation order, eigenvalues / eigendirections extracted, time.}\label{tab:general}
+\begin{tabular}{@{}lrrr rrr rrr rrr@{}}
+\toprule
+ & & & & \multicolumn{3}{c}{Algorithm~1} & \multicolumn{3}{c}{Homotopy} & \multicolumn{3}{c}{SDP \cite{cui2014}} \\
+\cmidrule(lr){5-7}\cmidrule(lr){8-10}\cmidrule(l){11-13}
+Tensor & $(m,n)$ & $K_\R$ & $L_\R$ & dir. & boxes & s & $N_{m,n}$ & dir. & s & $N$ & eig./dir. & s \\
+\midrule
+$f_{1/10}$ & $(3,3)$ & 1 & 2 & 1 & 57 & 0.049 & 7 & 1 & 0.011 & 3 & 2 / 1 & 0.121 \\
+$f_{4/5}$ & $(3,3)$ & 5 & 6 & 5 & 307 & 0.186 & 7 & 5 & 0.019 & 3 & 6 / 5 & 0.575 \\
+$f_{11/10}$ & $(3,3)$ & 7 & 10 & 7 & 355 & 0.199 & 7 & 7 & 0.022 & 4 & 10 / 7 & 3.035 \\
+$\sum_{i=1}^3 x_i^3$ & $(3,3)$ & 7 & 6 & 7 & 273 & 0.109 & 7 & 7 & 0.015 & 4 & 6 / 7 & 1.077 \\
+$\sum_{i=1}^4 x_i^3$ & $(3,4)$ & 15 & 8 & 15 & 1556 & 0.933 & 15 & 15 & 0.056 & 4 & 2 / 4$^\dagger$ & 6.735 \\
+$\sum_{i=1}^2 x_i^4$ & $(4,2)$ & 4 & 2 & 4 & 46 & 0.015 & 4 & 4 & 0.008 & 4 & 2 / 4 & 0.072 \\
+$\sum_{i=1}^3 x_i^4$ & $(4,3)$ & 13 & 3 & 13 & 549 & 0.289 & 13 & 13 & 0.028 & 5 & 1 / 3$^\dagger$ & 1.999 \\
+$Q_{\rm diag}$ & $(4,3)$ & 13 & 7 & 13 & 317 & 0.172 & 13 & 13 & 0.029 & 5 & 7 / 13 & 8.630 \\
+$Q_{1/2}$ & $(4,3)$ & 13 & 8 & 13 & 393 & 0.349 & 13 & 13 & 0.056 & 5 & 8 / 13 & 11.989 \\
+$Q_{1}$ & $(4,3)$ & 9 & 6 & 9 & 477 & 0.360 & 13 & 9 & 0.042 & 5 & 6 / 9 & 7.919 \\
+$\TA_{\rm KR}$ & $(4,3)$ & 11 & 11 & 11 & 1103 & 2.314 & 13 & 11 & 0.106 & 5 & 11 / 11 & 12.515 \\
+$\sum_{i=1}^2 x_i^5$ & $(5,2)$ & 3 & 4 & 3 & 34 & 0.010 & 5 & 3 & 0.007 & 5 & 4 / 3 & 0.219 \\
+$3x_1x_2^2$ & $(3,2)$ & 3 & 3 & 3 & 18 & 0.006 & 3 & 3 & 0.007 & 4 & 3 / 3 & 0.047 \\
+\bottomrule
+\multicolumn{13}{@{}p{0.97\linewidth}@{}}{\scriptsize $^\dagger$An intermediate eigenvalue carries $12$ unit eigenvectors; at order $N\leq5$ the moment matrix is not flat and extraction stops early (cf.\ \cite[Section~4]{cui2014}).}
+\end{tabular}
+\end{table}
+
+All thirteen tensors have only nondegenerate eigendirections, and Algorithm~1 returned \texttt{COMPLETE} with the correct count in every case; all certificates passed the replay check. On the degenerate inputs $8x_1^3+12x_1x_2^2$ (where $F_1(1,z)=-12z^3$ has a triple root) and $x_1^3$ in $\R^3$ (a positive-dimensional set of eigenvectors with $\lambda=0$) the algorithm stopped at its budget and returned \texttt{UNRESOLVED}, as it must by Theorem~\ref{thm:sound}.
+
+For these small sizes, floating-point homotopy tracking is the fastest method; our exact rational implementation of Algorithm~1 takes between $6$\,ms and $2.3$\,s. The SDP method recovers all eigenvalues and eigenvectors on the asymmetric benchmarks, but on the highly symmetric diagonal forms an intermediate eigenvalue has twelve unit eigenvectors and extraction at moderate order fails. Algorithm~1 is insensitive to eigenvalue multiplicity because it separates eigen\emph{directions}, not eigen\emph{values}.
+
+\subsection{A computer-assisted theorem valid in every dimension}
+Take $k=2$, $C(y)=c(y_1^3+y_2^3)$, so that $\Gamma=c$ in Lemma~\ref{lem:localize}, and $R_0(z)=(3cz_1^2-(1+\norm z^2)z_1,\ 3cz_2^2-(1+\norm z^2)z_2)$; for $\TE=0$ this is exactly the running example. Using the enclosures of Proposition~\ref{prop:uniform} we covered $[-\tau_*,\tau_*]^2$ by boxes on which either $0\notin[R_i](\bX)$ for some $i$, or which are contained in a box satisfying the Krawczyk condition. Table~\ref{tab:family} summarizes the certificates. In the seeded runs, candidate Krawczyk boxes are first centred at the zeros of $R_0$, which avoids the problem described after Proposition~\ref{prop:uniform}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Two-dimensional certificates valid for all $\TE$ with $\norm\TE\leq\varepsilon$ and all $n\geq3$. ``Seeded'': Krawczyk boxes centred at zeros of $R_0$; ``sharp'': bounds of Proposition~\ref{prop:uniform} (otherwise cruder bounds with $\sqrt{1+B^2}$, $\sqrt U$, $\sqrt{1+d_{\rm loc}^2}$ replaced by $1+B$, $1+B+r_f$, $1+d_f$).}\label{tab:family}
+\begin{tabular}{@{}rrccrrrl@{}}
+\toprule
+$c$ & $\varepsilon$ & seeded & sharp & $K_\R$ & boxes & time (s) & status \\
+\midrule
+$4/5$ & $10^{-4}$ & no & no & 5 & 1397 & 0.542 & \texttt{COMPLETE} \\
+$4/5$ & $10^{-3}$ & yes & no & 5 & 1547 & 0.218 & \texttt{COMPLETE} \\
+$4/5$ & $10^{-3}$ & yes & yes & 5 & 1391 & 0.235 & \texttt{COMPLETE} \\
+$11/10$ & $10^{-4}$ & no & no & 7 & 1979 & 0.795 & \texttt{COMPLETE} \\
+$11/10$ & $10^{-3}$ & yes & yes & 7 & 2175 & 0.351 & \texttt{COMPLETE} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{theorem}\label{thm:cap}
+Let $n\geq3$ and $\TE\in\Sym^3(\R^n)$ with $\norm{\TE}\leq10^{-3}$. Then the cubic form
+\[
+ x_0\norm{x}^2+c\,(x_1^3+x_2^3)+\TE x^3,\qquad x=(x_0,x_1,\dots,x_{n-1}),
+\]
+has exactly $5$ real eigendirections if $c=4/5$ and exactly $7$ if $c=11/10$. All of them are nondegenerate.
+\end{theorem}
+
+\begin{proof}[Computer-assisted proof]
+Since $10^{-3}<3/40$, Theorem~\ref{thm:bijection} reduces the claim to showing that $R$ has exactly $5$ (resp.\ $7$) zeros in $[-\tau_*,\tau_*]^2$, all regular. Rows~3 and~5 of Table~\ref{tab:family} are exact rational certificates that $[-\tau_*,\tau_*]^2$ is the union of boxes on which some component of $[R]$ excludes zero and of boxes contained in $5$ (resp.\ $7$) pairwise disjoint boxes satisfying $\Kraw(\bX)\subseteq\interior\bX$ for the inclusion functions of Proposition~\ref{prop:uniform}. By Theorem~\ref{thm:krawczyk}, each of the latter contains exactly one zero of $R$, at which $DR$ is invertible. Theorem~\ref{thm:bijection} transfers both conclusions to $\TA$.
+\end{proof}
+
+The proof uses a fixed, finite computation in two variables; it does not depend on $n$ or on $\TE$. Figure~\ref{fig:overview}(a)--(b) shows the certificate for $c=4/5$ and, for illustration, the zeros of $R$ for random dense perturbations in dimensions $16$, $64$ and $128$, which indeed lie inside the corresponding Krawczyk box.
+
+\subsection{High-dimensional instances}
+To produce exactly representable dense perturbations we draw an integer tensor with entries in $\{-3,\dots,3\}$, symmetrize it, and divide by the smallest integer that makes its Frobenius norm at most $\varepsilon$ (checked in integer arithmetic). For $c=4/5$, $\varepsilon=10^{-3}$ and $n\in\{16,32,64,128,256\}$ we computed the five eigenpairs from the zeros of $R$ by Newton's method in the reduced variables and fixed-point iteration for $w$ (Proposition~\ref{prop:lift}). Table~\ref{tab:highdim} shows the results; by Theorem~\ref{thm:cap} the list is complete, and every computed representative lies in its certified box.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Eigenpairs of dense perturbed cubic tensors ($c=4/5$, $\norm\TE\leq10^{-3}$); median of three runs. Completeness follows from Theorem~\ref{thm:cap}.}\label{tab:highdim}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$n$ & $K_\R$ & solve (s) & setup (s) & max.\ residual $\norm{\TA u^2-\lambda u}$ \\
+\midrule
+16 & 5 & 0.0023 & 0.0003 & $4.0\times10^{-16}$ \\
+32 & 5 & 0.0023 & 0.0004 & $2.5\times10^{-16}$ \\
+64 & 5 & 0.0050 & 0.0051 & $3.5\times10^{-16}$ \\
+128 & 5 & 0.0313 & 0.0536 & $2.8\times10^{-16}$ \\
+256 & 5 & 0.4410 & 0.6341 & $4.3\times10^{-16}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Finally, Table~\ref{tab:ablation} runs all methods on the same structured inputs ($c=4/5$, $\varepsilon=10^{-4}$, $n\leq14$) with a time limit of $35$\,s. This comparison is deliberately unequal: the reduction uses the known structure \eqref{eq:model}, while the other methods do not. Its purpose is to show what the structure buys, and how each structure-blind method fails as $n$ grows.
+
+\begin{table}[htbp]
+\centering\footnotesize
+\setlength{\tabcolsep}{3.6pt}
+\caption{Same structured inputs ($c=4/5$, $\norm\TE\leq10^{-4}$, $K_\R=5$), $35$\,s limit. Reduction: time to compute all eigenpairs given the certificate of Table~\ref{tab:family} (computed once, $0.24$\,s).}\label{tab:ablation}
+\begin{tabular}{@{}r rr rr rrr r@{}}
+\toprule
+ & \multicolumn{2}{c}{Algorithm~1 (full space)} & \multicolumn{2}{c}{SDP} & \multicolumn{3}{c}{Homotopy} & Reduction \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-8}\cmidrule(l){9-9}
+$n$ & boxes & s & dir. & s & conv./paths & dir. & s & s \\
+\midrule
+3 & 235 & 0.309 & 3/5 & 0.455 & 7 / 7 & 5 & 0.009 & 0.0020 \\
+4 & 674 & 2.273 & 3/5 & 3.158 & 15 / 15 & 5 & 0.028 & 0.0025 \\
+5 & 2283 & 17.191 & 3/5 & 17.419 & 31 / 31 & 5 & 0.034 & 0.0032 \\
+6 & \multicolumn{2}{c}{$>35$} & 2/5 & $>35$ & 63 / 63 & 5 & 0.092 & 0.0030 \\
+8 & \multicolumn{2}{c}{---} & \multicolumn{2}{c}{---} & 255 / 255 & 5 & 0.277 & 0.0028 \\
+10 & \multicolumn{2}{c}{---} & \multicolumn{2}{c}{---} & 1021 / 1023 & 5 & 1.734 & 0.0027 \\
+12 & \multicolumn{2}{c}{---} & \multicolumn{2}{c}{---} & 4078 / 4095 & 5 & 11.424 & 0.0029 \\
+14 & \multicolumn{2}{c}{---} & \multicolumn{2}{c}{---} & 6455 / 16383 & --- & $>35$ & 0.0030 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations stand out.
+(a) The perturbation splits the two symmetric pairs of eigendirections of $f_{4/5}$ into pairs whose eigenvalues differ by about $5\times10^{-5}$, less than the cut parameter $\delta=10^{-3}$; the sequential SDP method therefore finds only three of the five eigendirections. A smaller $\delta$ would be needed, which is limited by the accuracy of the SDP solver.
+(b) Homotopy continuation is the fastest structure-blind method for $n\leq8$, but its cost follows $N_{3,n}=2^n-1$; from $n=10$ on some paths fail, so completeness can no longer be certified by counting, and at $n=14$ the time limit is exceeded.
+(c) Full-space subdivision behaves as predicted by Theorem~\ref{thm:complexity}: the number of boxes grows by a factor of roughly $3$ per dimension, and $n=6$ is out of reach. The reduction removes the dependence on $n$ from the certification step entirely; what remains is the $O(n^3)$ cost of evaluating $\TE$.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{figures/prism_overview.pdf}
+\caption{(a) Certificate of Theorem~\ref{thm:cap} for $c=4/5$: contours of the reduced objective, zero curves of $R_0$, excluded boxes, and the five Krawczyk boxes. (b) Close-up of the box around a saddle, with the zeros of $R$ for random dense perturbations in dimensions $16$, $64$, $128$. (c) Running times of Table~\ref{tab:ablation} and Table~\ref{tab:highdim} on a logarithmic scale.}\label{fig:overview}
+\end{figure}
+
+\FloatBarrier
+%======================================================================
+\section{Conclusions and limitations}\label{sec:conclusion}
+%======================================================================
+
+We have shown that the real Z-eigenproblem for symmetric tensors can be posed as a square polynomial system on the charts of $\RP^{n-1}$ whose regular zeros are exactly the nondegenerate eigendirections, and that certified subdivision on this formulation is complete, terminates under nondegeneracy, and has cost controlled by the explicit condition number $\kappa(\TA)=\norm\TA/\Delta(\TA)$. The same analysis shows why full-space certification is exponential in $n$, and the implicit fiber theorem gives a class of tensors for which certification can be carried out in a fixed low dimension.
+
+The method has clear limitations. (i) If $\TA$ has a degenerate real eigendirection (multiple or positive-dimensional), the algorithm can only report \texttt{UNRESOLVED} regions; coupling it with deflation or local multiplicity computations is a natural next step. (ii) For unstructured tensors the cost grows exponentially with $n$; in our implementation full-space certification is practical only for $n\leq5$. We do not know whether this exponent is necessary for every certified method. (iii) The reduction of Section~\ref{sec:reduction} requires the structure \eqref{eq:model} to be known, including the frame and a bound on $\norm\TE$. Detecting such structure from raw data, and extending the reduction to more general ``anchored'' tensors, are open problems. (iv) Our implementation uses exact rational arithmetic for transparency of the certificates; a floating-point implementation with directed rounding or ball arithmetic would be considerably faster.
+
+\paragraph{Reproducibility.}
+The package \texttt{prism}, the scripts that reproduce all tables, certificates and Figure~\ref{fig:overview}, and the stored certificates for Theorem~\ref{thm:cap} are available in the companion repository. The scalar identities and inequalities used in the proofs of Lemma~\ref{lem:remainder}, Theorems~\ref{thm:distance}, \ref{thm:radius} and~\ref{thm:fiber}, and Appendix~\ref{app:odd} (for instance the completion of squares in Theorem~\ref{thm:distance} and the contraction constants in Theorem~\ref{thm:fiber}), as well as the abstract fixed-point argument of Theorem~\ref{thm:fiber}, have additionally been checked in Lean~4 with Mathlib.
+
+\appendix
+%======================================================================
+\section{Odd orders}\label{app:odd}
+%======================================================================
+
+Let $m=2p+1\geq3$ and consider
+\[
+ f(x)=x_0\norm x^{2p}+C_m(y)+\TE x^m,\qquad |C_m(y)|\leq\Gamma_m\norm y^m,\quad \norm\TE\leq\varepsilon .
+\]
+
+\begin{theorem}\label{thm:odd}
+If $\varepsilon\leq1/(4m(m-1))$, the conclusions of Lemma~\ref{lem:localize} and Theorems~\ref{thm:fiber} and~\ref{thm:bijection} hold, with $\tau_*=(1+m\Gamma_m+m\varepsilon)/(1-m\varepsilon)$, $\norm{\phi}\leq m\varepsilon/(1-m\varepsilon)$, and global contraction constant $32/49$; all constants are independent of $n$.
+\end{theorem}
+
+\begin{proof}
+On $\Sph^{n-1}$, $f=x_0+C_m(y)+\TE x^m$; the argument of Lemma~\ref{lem:localize} with $3$ replaced by $m$ gives $x_0\neq0$ and the bound on $z$. In the chart $v=(1,z,w)$, with $S=\norm v^2$, we have $\partial_0(x_0S^p)=S^p+2pS^{p-1}$ and $\partial_i(x_0S^p)=2pv_iS^{p-1}$ for $i\geq1$, so again the terms $2pv_iS^{p-1}$ cancel and $F_w=0$ becomes $w=T_z(w)=N/D_m$ with $N=m(\TE v^{m-1})_w$ and $D_m=S^p+m(\TE v^{m-1})_0$. Now $\norm N\leq m\varepsilon S^p$, $D_m\geq(1-m\varepsilon)S^p$, $\norm{DN}\leq m(m-1)\varepsilon S^{p-1/2}$ and $\norm{\nabla D_m}\leq(m-1)(1+m\varepsilon)S^{p-1/2}$, so
+\[
+ \norm{T_z(w)}\leq\frac{m\varepsilon}{1-m\varepsilon},\qquad \norm{DT}\leq\frac{2m(m-1)\varepsilon}{(1-m\varepsilon)^2\sqrt S}.
+\]
+For $\varepsilon\leq1/(4m(m-1))$ the numerator is at most $\frac12$ and $1-m\varepsilon\geq1-\frac{1}{4(m-1)}\geq\frac78$, so $\norm{DT}\leq\frac{32}{49}$ on the whole space. The rest of the proofs of Theorems~\ref{thm:fiber} and~\ref{thm:bijection} goes through unchanged.
+\end{proof}
+
+%======================================================================
+\begin{thebibliography}{99}
+\small
+
+\bibitem{abo2017} \textsc{H. Abo, A. Seigal, and B. Sturmfels}, \emph{Eigenconfigurations of tensors}, in Algebraic and Geometric Methods in Discrete Mathematics, Contemp. Math.~685, AMS, Providence, RI, 2017, pp.~1--25.
+
+\bibitem{breiding2017} \textsc{P. Breiding}, \emph{The expected number of eigenvalues of a real Gaussian tensor}, SIAM J. Appl. Algebra Geom., 1 (2017), pp.~254--271.
+
+\bibitem{breiding2023} \textsc{P. Breiding, K. Rose, and S. Timme}, \emph{Certifying zeros of polynomial systems using interval arithmetic}, ACM Trans. Math. Softw., 49 (2023), Art.~1.
+
+\bibitem{burgisser2013} \textsc{P. B\"urgisser and F. Cucker}, \emph{Condition: The Geometry of Numerical Algorithms}, Grundlehren Math. Wiss.~349, Springer, Heidelberg, 2013.
+
+\bibitem{buse2023} \textsc{L. Bus\'e}, \emph{Formulas for the eigendiscriminants of ternary and quaternary forms}, Linear Multilinear Algebra, 71 (2023), pp.~1755--1774.
+
+\bibitem{cartwright2013} \textsc{D. Cartwright and B. Sturmfels}, \emph{The number of eigenvalues of a tensor}, Linear Algebra Appl., 438 (2013), pp.~942--952.
+
+\bibitem{chen2016} \textsc{L. Chen, L. Han, and L. Zhou}, \emph{Computing tensor eigenvalues via homotopy methods}, SIAM J. Matrix Anal. Appl., 37 (2016), pp.~290--319.
+
+\bibitem{ckmw2008} \textsc{F. Cucker, T. Krick, G. Malajovich, and M. Wschebor}, \emph{A numerical algorithm for zero counting. I: Complexity and accuracy}, J. Complexity, 24 (2008), pp.~582--605.
+
+\bibitem{cui2014} \textsc{C.-F. Cui, Y.-H. Dai, and J. Nie}, \emph{All real eigenvalues of symmetric tensors}, SIAM J. Matrix Anal. Appl., 35 (2014), pp.~1582--1601.
+
+\bibitem{demmel1987} \textsc{J. W. Demmel}, \emph{On condition numbers and the distance to the nearest ill-posed problem}, Numer. Math., 51 (1987), pp.~251--289.
+
+\bibitem{duff2024} \textsc{T. Duff and K. Lee}, \emph{Certified homotopy tracking using the Krawczyk method}, in Proc. ISSAC '24, ACM, 2024, pp.~274--282.
+
+\bibitem{henrion2009} \textsc{D. Henrion, J.-B. Lasserre, and J. L\"ofberg}, \emph{GloptiPoly 3: Moments, optimization and semidefinite programming}, Optim. Methods Softw., 24 (2009), pp.~761--779.
+
+\bibitem{hillar2013} \textsc{C. J. Hillar and L.-H. Lim}, \emph{Most tensor problems are NP-hard}, J. ACM, 60 (2013), Art.~45.
+
+\bibitem{jaffe2018} \textsc{A. Jaffe, R. Weiss, and B. Nadler}, \emph{Newton correction methods for computing real eigenpairs of symmetric tensors}, SIAM J. Matrix Anal. Appl., 39 (2018), pp.~1071--1094.
+
+\bibitem{jiang2017} \textsc{B. Jiang, F. Yang, and S. Zhang}, \emph{Tensor and its Tucker core: The invariance relationships}, Numer. Linear Algebra Appl., 24 (2017), e2086.
+
+\bibitem{kearfott1996} \textsc{R. B. Kearfott}, \emph{Rigorous Global Search: Continuous Problems}, Kluwer, Dordrecht, 1996.
+
+\bibitem{kofidis2002} \textsc{E. Kofidis and P. A. Regalia}, \emph{On the best rank-1 approximation of higher-order supersymmetric tensors}, SIAM J. Matrix Anal. Appl., 23 (2002), pp.~863--884.
+
+\bibitem{kolda2011} \textsc{T. G. Kolda and J. R. Mayo}, \emph{Shifted power method for computing tensor eigenpairs}, SIAM J. Matrix Anal. Appl., 32 (2011), pp.~1095--1124.
+
+\bibitem{kolda2014} \textsc{T. G. Kolda and J. R. Mayo}, \emph{An adaptive shifted power method for computing generalized tensor eigenpairs}, SIAM J. Matrix Anal. Appl., 35 (2014), pp.~1563--1581.
+
+\bibitem{krawczyk1969} \textsc{R. Krawczyk}, \emph{Newton-Algorithmen zur Bestimmung von Nullstellen mit Fehlerschranken}, Computing, 4 (1969), pp.~187--201.
+
+\bibitem{lasserre2001} \textsc{J.-B. Lasserre}, \emph{Global optimization with polynomials and the problem of moments}, SIAM J. Optim., 11 (2001), pp.~796--817.
+
+\bibitem{lim2005} \textsc{L.-H. Lim}, \emph{Singular values and eigenvalues of tensors: A variational approach}, in Proc. IEEE Int. Workshop on Computational Advances in Multi-Sensor Adaptive Processing, 2005, pp.~129--132.
+
+\bibitem{moore2009} \textsc{R. E. Moore, R. B. Kearfott, and M. J. Cloud}, \emph{Introduction to Interval Analysis}, SIAM, Philadelphia, 2009.
+
+\bibitem{neumaier1990} \textsc{A. Neumaier}, \emph{Interval Methods for Systems of Equations}, Cambridge University Press, Cambridge, 1990.
+
+\bibitem{qi2005} \textsc{L. Qi}, \emph{Eigenvalues of a real supersymmetric tensor}, J. Symbolic Comput., 40 (2005), pp.~1302--1324.
+
+\bibitem{qiluo2017} \textsc{L. Qi and Z. Luo}, \emph{Tensor Analysis: Spectral Theory and Special Tensors}, SIAM, Philadelphia, 2017.
+
+\bibitem{rump1983} \textsc{S. M. Rump}, \emph{Solving algebraic problems with high accuracy}, in A New Approach to Scientific Computation, U. Kulisch and W. Miranker, eds., Academic Press, New York, 1983, pp.~51--120.
+
+\bibitem{rump2010} \textsc{S. M. Rump}, \emph{Verification methods: Rigorous results using floating-point arithmetic}, Acta Numer., 19 (2010), pp.~287--449.
+
+\bibitem{xuyap2019} \textsc{J. Xu and C. Yap}, \emph{Effective subdivision algorithm for isolating zeros of real systems of equations, with complexity analysis}, in Proc. ISSAC '19, ACM, 2019, pp.~355--362.
+
+\end{thebibliography}
+
+\end{document}
