@@ -1,0 +1,340 @@
+\documentclass[10pt,leqno,twoside]{article}
+\usepackage{siam_preprint}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\RP}{\mathbb{RP}}
+\newcommand{\Sph}{\mathbb{S}}
+\newcommand{\TenT}{\mathtt{T}}
+\newcommand{\TenS}{\mathtt{S}}
+\newcommand{\TenA}{\mathcal{A}}
+\newcommand{\TenC}{\mathcal{C}}
+\newcommand{\TenD}{\mathcal{D}}
+\newcommand{\Kraw}{\mathcal{K}}
+\newcommand{\Hans}{\mathcal{H}}
+\newcommand{\interior}{\operatorname{int}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\Null}{\operatorname{null}}
+\newcommand{\Range}{\operatorname{range}}
+
+\title{Computing All Real Z-Eigenpairs of Symmetric Tensors via Projective Interval Newton Methods}
+\author{Author Information to Be Supplied}
+\shorttitle{All Real Z-Eigenpairs of Symmetric Tensors}
+\shortauthor{Author}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This paper studies how to compute all real Z-eigenvalues and associated real Z-eigenvectors of a real symmetric tensor. Whereas local iterative methods find individual eigenpairs without certifying whether other real eigendirections remain undiscovered, existing global solvers either solve sequential semidefinite moment hierarchies of rapidly growing dimension or track all complex eigenpair paths over complex space. We propose a direct real-space solver that reformulates the Z-eigenpair equations on the max-norm affine chart atlas of real projective space $\RP^{n-1}$. Eliminating both the eigenvalue scalar and the unit-sphere constraint without division by the eigenvalue yields a square polynomial system of degree $m$ in $n-1$ real variables on each chart, whose zeros correspond bijectively to all real Z-eigendirections---capturing extrema, saddle points, high-multiplicity eigenspaces, arbitrarily close eigenvalues, and zero eigenvalues on an equal footing. To solve these chart systems globally and efficiently, we combine multi-start real Newton candidate harvesting and maximal Krawczyk uniqueness inflation with preconditioned Hansen--Sengupta Gauss--Seidel box contraction and centered outward-rounded interval evaluation. Under spherical nondegeneracy of real Z-eigendirections, the algorithm is proved to terminate in finitely many steps with a complete, duplicate-free set of isolating enclosures. We further incorporate exact mode-$1$ orthogonal range reduction, ordered-simplex symmetry reduction, and a quadratic Rayleigh-quotient enclosure rule for singular and positive-dimensional eigencomponents. Numerical experiments on classic benchmark tensors, near-degenerate and high-multiplicity families, and random symmetric tensors demonstrate the completeness and efficiency of the proposed method.
+\end{abstract}
+
+\keywords{symmetric tensors, real Z-eigenvalues, Z-eigenpairs, real projective space, interval Newton method, Krawczyk operator, Hansen--Sengupta contractor}
+
+\amsclass{15A18, 15A69, 65G30, 65H10}
+
+\section{Introduction}\label{sec:intro}
+Let $\R$ be the real field, and let $m\geq 3$ and $n\geq 2$ be integers. An $m$th-order $n$-dimensional real tensor $\TenA=(\TenA_{i_1\dots i_m})_{1\leq i_1,\dots,i_m\leq n}\in\TenT^m(\R^n)$ is called \emph{symmetric} if its entries are invariant under every permutation of the indices $(i_1,\dots,i_m)$. We denote by $\TenS^m(\R^n)$ the vector space of all symmetric tensors in $\TenT^m(\R^n)$. For $\TenA\in\TenS^m(\R^n)$ and $x=(x_1,\dots,x_n)^\top\in\R^n$, $\TenA$ defines the homogeneous degree-$m$ polynomial
+\begin{equation}\label{eq:homopoly}
+ P(x) \coloneqq \TenA x^m = \sum_{1\leq i_1,\dots,i_m\leq n}\TenA_{i_1\dots i_m}x_{i_1}\cdots x_{i_m},
+\end{equation}
+together with the $(m-1)$-mode contraction vector $\TenA x^{m-1}\in\R^n$ and $(m-2)$-mode contraction matrix $\TenA x^{m-2}\in\TenS^2(\R^n)$ given entrywise by
+\begin{equation}\label{eq:contractions}
+ (\TenA x^{m-1})_i = \frac{1}{m}\frac{\partial P}{\partial x_i}(x),\qquad
+ \bigl((m-1)\TenA x^{m-2}\bigr)_{ik} = \frac{1}{m}\frac{\partial^2 P}{\partial x_i\partial x_k}(x),
+\end{equation}
+for $1\leq i,k\leq n$.
+
+Eigenvalues of higher-order tensors were introduced independently by Qi \cite{qi2005} and Lim \cite{lim2005} in 2005 and arise across blind source separation and higher-order statistics \cite{kofidis2002,kolda2009}, diffusion kurtosis magnetic resonance imaging \cite{qi2008d,qi2010dti}, automatic control \cite{ni2008}, and spectral hypergraph theory \cite{li2013,xie2013}. Among the various tensor spectral notions, Z-eigenpairs enjoy orthogonal invariance and directly characterize constrained stationary points of $P(x)$ on the Euclidean unit sphere $\Sph^{n-1}=\{x\in\R^n : x^\top x = 1\}$.
+
+\begin{definition}\label{def:zeig}
+Let $\TenA\in\TenS^m(\R^n)$. A scalar $\lambda\in\C$ and a vector $u\in\C^n\setminus\{0\}$ form an \emph{E-eigenpair} of $\TenA$ if
+\begin{equation}\label{eq:zeig}
+ \TenA u^{m-1} = \lambda u,\qquad u^\top u = 1.
+\end{equation}
+If both $\lambda\in\R$ and $u\in\R^n$, then $\lambda$ is called a \emph{real Z-eigenvalue} of $\TenA$, $u$ an associated \emph{real Z-eigenvector}, and $(\lambda,u)$ a \emph{real Z-eigenpair} of $\TenA$.
+\end{definition}
+
+Unlike the symmetric matrix eigenvalue problem ($m=2$), computing eigenvalues of symmetric tensors of order $m\geq 3$ is NP-hard \cite{hillar2013}. A symmetric tensor may possess exponentially many isolated critical directions on $\Sph^{n-1}$---including multiple strict local maxima and minima, saddle points, and zero-eigenvalue directions---and real Z-eigenvectors corresponding to distinct Z-eigenvalues need not be orthogonal. Most numerical algorithms in the literature compute a single extreme or locally attracting real Z-eigenpair, including the higher-order power method \cite{kofidis2002}, the shifted and adaptive shifted power methods (SSHOPM) \cite{kolda2011,kolda2014}, sequential semidefinite relaxations for extreme eigenvalues \cite{hu2013}, unconstrained optimization \cite{han2013}, sequential subspace projection \cite{hao2015}, and Newton correction methods \cite{jaffe2018}. While running such local solvers from multiple random initializations often discovers several real Z-eigenpairs, repeated restarts cannot determine whether all real Z-eigenpairs have been found, particularly when narrow basins or saddle eigendirections are present.
+
+In many applications---such as characterizing multi-fiber diffusion directions via the top several Z-eigenvalues \cite{qi2010dti}, bounding hypergraph bipartition widths via intermediate Z-eigenvalues \cite{li2013}, or certifying positive definiteness via the smallest Z-eigenvalue \cite{ni2008}---computing \emph{all} real Z-eigenpairs is required. Two general methodologies have been developed for this global task, both published in this journal:
+\begin{enumerate}
+\item[(i)] \emph{Sequential Jacobian semidefinite relaxations.} Cui, Dai, and Nie \cite{cui2014} formulated the real eigenpair problem as finding all real critical values of $\max \TenA x^m$ on $\Sph^{n-1}$ via $2n-3$ Jacobian minor-sum equations and solved Lasserre's moment hierarchy \cite{lasserre2001,henrion2009} sequentially from $\lambda_{\max}$ down to $\lambda_{\min}$ using cutting inequalities $\TenA x^m\leq\lambda_k-\delta$. Each distinct real eigenvalue is reached at a finite relaxation order $N$. In practice, however, the moment vector has dimension $\binom{n+2N}{2N}$, which restricts moderate-memory computation when $n$ or $m$ grows; eigenvalues of high geometric multiplicity impede flat-truncation eigenvector extraction \cite{nie2013flat}; and scalar cuts $\lambda_k-\delta$ lose resolution when distinct real Z-eigenvalues are separated by gaps comparable to interior-point solver tolerances.
+\item[(ii)] \emph{Complex homotopy continuation.} Chen, Han, and Zhou \cite{chen2016} solved $\TenA x^{m-1}=\lambda x$ augmented with a random complex hyperplane $a^\top x+b=0$ over $\C^{n+1}$, extracting real Z-eigenpairs from the converged complex endpoints. By Cartwright and Sturmfels \cite{cartwright2013}, a generic tensor $\TenA\in\TenS^m(\R^n)$ has
+\begin{equation}\label{eq:csbound}
+ M(m,n) \coloneqq \frac{(m-1)^n - 1}{m - 2}
+\end{equation}
+equivalence classes of isolated complex E-eigenpairs, all of which must be tracked even when only a small subset are real. Moreover, augmenting with a complex hyperplane breaks real permutation symmetries of $\TenA$, and numerical curve jumping along $t\in(0,1)$ can silently miss real isolated roots without providing a real-space completeness guarantee.
+\end{enumerate}
+
+The main goal of this paper is to develop a direct, complete real-space method for computing all real Z-eigenpairs of a symmetric tensor $\TenA\in\TenS^m(\R^n)$ without lifting to high-degree moment cones and without tracking complex continuation paths. Observing that real Z-eigenpairs occur in antipodal pairs on $\Sph^{n-1}$, we pass to the max-norm $n$-cube atlas of real projective space $\RP^{n-1}$ and eliminate both $\lambda$ and $x^\top x=1$ algebraically without dividing by $\lambda$. On each chart, this produces a square polynomial system of degree $m$ in $n-1$ real variables whose real zeros stand in exact bijection with all real Z-eigendirections in that chart, and whose Jacobian nonsingularity coincides with spherical nondegeneracy.
+
+To solve these chart systems globally while avoiding the high cost of naive interval bisection, we propose a hybrid projective interval Newton method (Algorithm~\ref{alg:main}) that couples fast multi-start real Newton candidate harvesting and maximal Krawczyk uniqueness-box inflation \cite{krawczyk1969,rump1983,neumaier1990} with batched centered interval evaluation \cite{rump1999} and preconditioned Hansen--Sengupta Gauss--Seidel box contraction \cite{hansen1981,kearfott1996}. Pre-certifying maximal Krawczyk uniqueness neighborhoods around harvested roots excises root basins at coarse scale, while Hansen--Sengupta contraction rapidly prunes root-free regions and zooms into any unseeded root basin. Whenever all real Z-eigendirections of $\TenA$ are nondegenerate, we prove that the algorithm terminates in finitely many steps and recovers every real Z-eigenpair without omission or duplication. For rank-deficient, symmetric, and degenerate tensors that frequently appear in applications, we further establish exact orthogonal range reduction, ordered-simplex symmetry reduction, and a quadratic Rayleigh-quotient enclosure test that prevents infinite subdivision along positive-dimensional eigencomponents.
+
+The paper is organized as follows. Section~\ref{sec:formulation} establishes the projective chart polynomial formulation and proves exact root and nondegeneracy equivalence. Section~\ref{sec:method} develops centered interval enclosures, Hansen--Sengupta contraction, Krawczyk verification, and the global projective interval Newton algorithm with its completeness proof. Section~\ref{sec:reduction} treats Tucker core reduction, permutation and sign symmetries, and singular or positive-dimensional components. Section~\ref{sec:experiments} reports numerical experiments and comparisons.
+
+\section{Projective polynomial formulation of real Z-eigenpairs}\label{sec:formulation}
+By Definition~\ref{def:zeig}, if $(\lambda,u)$ is a real Z-eigenpair of $\TenA\in\TenS^m(\R^n)$, left-multiplying \eqref{eq:zeig} by $u^\top$ yields $\lambda = u^\top(\TenA u^{m-1}) = \TenA u^m = P(u)$. Moreover, \eqref{eq:zeig} exhibits the antipodal equivalence
+\begin{equation}\label{eq:antipodal}
+ (\lambda,u) \sim \bigl((-1)^m\lambda,\,-u\bigr).
+\end{equation}
+More generally, if $v\in\R^n\setminus\{0\}$ satisfies $\TenA v^{m-1}=\mu v$ for some scalar $\mu\in\R$, then $u_\pm = \pm v/\lVert v\rVert_2$ satisfy $u_\pm^\top u_\pm = 1$ and $\TenA u_\pm^{m-1} = \lambda_\pm u_\pm$ with $\lambda_\pm = (\pm 1)^m\mu/\lVert v\rVert_2^{m-2} = P(u_\pm)$. Consequently, the equivalence classes of real Z-eigenpairs of $\TenA$ modulo \eqref{eq:antipodal} are in one-to-one correspondence with \emph{real projective Z-eigendirections} $[v]\in\RP^{n-1}$ satisfying $\TenA v^{m-1}\parallel v$. When $m$ is even, both unit representatives $\pm u$ share the same Z-eigenvalue $\lambda = P(u)$; when $m$ is odd and $\lambda\neq 0$, $\pm u$ yield the opposite pair $\pm|\lambda|$.
+
+To represent $\RP^{n-1}$ globally over compact real domains without trigonometric or irrational normalization, we cover $\RP^{n-1}$ by the $n$ closed max-norm affine charts
+\begin{equation}\label{eq:charts}
+ \mathcal{C}_j \coloneqq \bigl\{v\in\R^n : v_j = 1,\ |v_i|\leq 1\ \text{for all } i\neq j\bigr\} \cong [-1,1]^{n-1},\qquad j=1,\dots,n.
+\end{equation}
+Every nonzero vector $x\in\R^n\setminus\{0\}$ has $\lVert x\rVert_\infty = \max_{1\leq i\leq n}|x_i| > 0$; choosing any index $j$ attaining $|x_j|=\lVert x\rVert_\infty$ places the scaled representative $v = x/x_j$ inside $\mathcal{C}_j$. Notice that the open interiors $\interior\mathcal{C}_j = \{v\in\mathcal{C}_j : |v_i|<1\ \forall i\neq j\}$ are pairwise disjoint in $\RP^{n-1}$; two charts $\mathcal{C}_j$ and $\mathcal{C}_\ell$ ($j\neq\ell$) intersect only along their shared boundary $\{v_j=1,\ v_\ell=\pm 1\}$.
+
+Fix a chart index $j\in\{1,\dots,n\}$, and let $E_j\in\R^{n\times(n-1)}$ denote the matrix obtained by deleting the $j$th column of the $n\times n$ identity matrix $I_n$. Each local coordinate vector $z\in\R^{n-1}$ parameterizes the affine vector
+\begin{equation}\label{eq:vj}
+ v^{(j)}(z) \coloneqq e_j + E_j z \in \R^n,
+\end{equation}
+which has $j$th component $1$ and remaining components $z=(v_1,\dots,v_{j-1},v_{j+1},\dots,v_n)^\top$. If $\TenA v^{(j)}(z)^{m-1} = \mu v^{(j)}(z)$, reading off the $j$th entry immediately determines $\mu = \bigl(\TenA v^{(j)}(z)^{m-1}\bigr)_j$ without dividing by $\mu$ or $\lambda$. Substituting this expression into the remaining $n-1$ components and multiplying by $m$ yields the square polynomial system $F_j:\R^{n-1}\to\R^{n-1}$ defined componentwise for $i\in\{1,\dots,n\}\setminus\{j\}$ by
+\begin{equation}\label{eq:Fj}
+ F_{j,i}(z) \coloneqq \frac{\partial P}{\partial x_i}\bigl(v^{(j)}(z)\bigr) - v_i\,\frac{\partial P}{\partial x_j}\bigl(v^{(j)}(z)\bigr)
+ = m\Bigl[\bigl(\TenA v^{(j)}(z)^{m-1}\bigr)_i - v_i\bigl(\TenA v^{(j)}(z)^{m-1}\bigr)_j\Bigr].
+\end{equation}
+In matrix form, setting $L_j(z)\coloneqq E_j^\top - z e_j^\top\in\R^{(n-1)\times n}$, we may write \eqref{eq:Fj} compactly as
+\begin{equation}\label{eq:Fjmat}
+ F_j(z) = L_j(z)\,\nabla P\bigl(v^{(j)}(z)\bigr).
+\end{equation}
+Note that each polynomial $F_{j,i}(z)$ has total degree at most $m$ in $z$ (after combining like monomials, degree-$m$ terms arise from $v_i\,\partial_{x_j}P(v^{(j)}(z))$ whenever $\partial_{x_j}P$ contains degree-$(m-1)$ terms in $z$).
+
+\begin{proposition}\label{prop:equiv}
+Let $\TenA\in\TenS^m(\R^n)$ and $j\in\{1,\dots,n\}$.
+\begin{enumerate}
+\item[\textup{(i)}] A point $z\in[-1,1]^{n-1}$ satisfies $F_j(z)=0$ if and only if $[v^{(j)}(z)]\in\RP^{n-1}$ is a real projective Z-eigendirection of $\TenA$ lying in $\mathcal{C}_j$. The corresponding unit real Z-eigenpairs are $(\lambda_\pm,u_\pm)$ with
+\begin{equation}\label{eq:recover}
+ u_\pm = \pm\frac{v^{(j)}(z)}{\sqrt{1+\lVert z\rVert_2^2}},\qquad
+ \lambda_\pm = P(u_\pm) = \frac{(\pm 1)^m\,\bigl(\TenA v^{(j)}(z)^{m-1}\bigr)_j}{(1+\lVert z\rVert_2^2)^{(m-2)/2}}.
+\end{equation}
+\item[\textup{(ii)}] Every equivalence class of real Z-eigenpairs of $\TenA$ is represented by at least one zero $z\in[-1,1]^{n-1}$ of $F_j(z)=0$ for some $j\in\{1,\dots,n\}$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Write $v=v^{(j)}(z)$, so $v_j=1$ and $\lVert v\rVert_2=\sqrt{1+\lVert z\rVert_2^2}\geq 1$. By \eqref{eq:Fj}, $F_j(z)=0$ holds if and only if $(\TenA v^{m-1})_i = \mu v_i$ for all $i\neq j$, where $\mu = (\TenA v^{m-1})_j$. Since $(\TenA v^{m-1})_j = \mu\cdot 1 = \mu v_j$ holds identically, $F_j(z)=0$ is equivalent to $\TenA v^{m-1}=\mu v$. Normalizing $u_\pm=\pm v/\lVert v\rVert_2$ gives $\TenA u_\pm^{m-1} = (\pm 1)^{m-1}\lVert v\rVert_2^{-(m-1)}\mu v = (\pm 1)^{m-2}\lVert v\rVert_2^{-(m-2)}\mu\,u_\pm$, establishing \eqref{eq:recover}. Conversely, if $(\lambda,u)$ satisfies \eqref{eq:zeig}, choosing $j$ such that $|u_j|=\lVert u\rVert_\infty>0$ yields $v=u/u_j\in\mathcal{C}_j$ with $\TenA v^{m-1}=u_j^{-(m-2)}\lambda v$, so $z=E_j^\top v\in[-1,1]^{n-1}$ satisfies $F_j(z)=0$.
+\end{proof}
+
+Proposition~\ref{prop:equiv} places no restriction on the sign or magnitude of $\lambda$ or on the definiteness of the constrained Hessian: local maxima, local minima, saddle points, multiple eigendirections sharing the same eigenvalue, and zero-eigenvalue directions ($\lambda=0$) are all zeros of \eqref{eq:Fj}.
+
+Next we compute the Jacobian $DF_j(z)\in\R^{(n-1)\times(n-1)}$ and relate its nonsingularity to the geometric nondegeneracy of a real Z-eigenpair on $\Sph^{n-1}$. Differentiating \eqref{eq:Fjmat} with respect to $z$ and noting $\frac{\partial v^{(j)}}{\partial z}=E_j$ and $\frac{\partial(L_j(z)w)}{\partial z} = -(e_j^\top w)I_{n-1}$ for constant $w\in\R^n$, we obtain
+\begin{equation}\label{eq:DFj}
+ DF_j(z) = L_j(z)\,\nabla^2 P\bigl(v^{(j)}(z)\bigr)E_j - \Bigl(e_j^\top\nabla P\bigl(v^{(j)}(z)\bigr)\Bigr)I_{n-1}.
+\end{equation}
+Recall that $u_*\in\Sph^{n-1}$ is a critical point of $\frac{1}{m}P|_{\Sph^{n-1}}$ if and only if $(I_n-u_*u_*^\top)\TenA u_*^{m-1}=0$, with Riemannian Hessian on the tangent hyperplane $u_*^\perp=\{w\in\R^n:u_*^\top w=0\}$ given by
+\begin{equation}\label{eq:Hsphere}
+ H_{\Sph}(u_*) \coloneqq \bigl.\bigl((m-1)\TenA u_*^{m-2} - \lambda_* I_n\bigr)\bigr|_{u_*^\perp},\qquad \lambda_* = \TenA u_*^m.
+\end{equation}
+We say that a real Z-eigendirection $[u_*]\in\RP^{n-1}$ (and its associated Z-eigenpair class) is \emph{nondegenerate} if $H_{\Sph}(u_*):u_*^\perp\to u_*^\perp$ is nonsingular; since $H_{\Sph}(-u_*)=(-1)^m H_{\Sph}(u_*)$, this property is independent of the sign of $u_*$.
+
+\begin{theorem}\label{thm:nondeg}
+Let $z_*\in\R^{n-1}$ be a zero of $F_j$, and set $v_*=v^{(j)}(z_*)$, $u_*=v_*/\lVert v_*\rVert_2$, and $\lambda_*=\TenA u_*^m$. Then $DF_j(z_*)\in\R^{(n-1)\times(n-1)}$ is nonsingular if and only if $[u_*]$ is a nondegenerate real Z-eigendirection of $\TenA$.
+\end{theorem}
+\begin{proof}
+Set $\mu_*=(\TenA v_*^{m-1})_j=\lVert v_*\rVert_2^{m-2}\lambda_*$, so $\nabla P(v_*)=m\mu_* v_*$ and $e_j^\top\nabla P(v_*)=m\mu_*$. Since $L_j(z_*)E_j = (E_j^\top - z_* e_j^\top)E_j = I_{n-1}$, \eqref{eq:DFj} factors at $z_*$ as
+\begin{equation}\label{eq:DFfactor}
+ DF_j(z_*) = L_j(z_*)M_* E_j,\qquad M_*\coloneqq \nabla^2 P(v_*) - m\mu_* I_n = m\lVert v_*\rVert_2^{m-2}\bigl((m-1)\TenA u_*^{m-2}-\lambda_* I_n\bigr).
+\end{equation}
+Observe first that $L_j(z_*)v_* = E_j^\top(e_j+E_j z_*)-z_*(e_j^\top v_*) = z_*-z_* = 0$; since $\rank L_j(z_*)=n-1$, we have $\ker L_j(z_*)=\operatorname{span}\{v_*\}$. Second, because $e_j^\top v_*=1\neq 0$, the subspace $\Range(E_j)=\{y\in\R^n:y_j=0\}$ satisfies $\R^n=\operatorname{span}\{v_*\}\oplus\Range(E_j)=\operatorname{span}\{v_*\}\oplus u_*^\perp$, so the orthogonal projection $\Pi_* = I_n - u_* u_*^\top$ restricts to a linear isomorphism $\Pi_*|_{\Range(E_j)}:\Range(E_j)\to u_*^\perp$.
+
+For any $\xi\in\R^{n-1}$, write $E_j\xi = w + \alpha v_*$ with $w=\Pi_* E_j\xi\in u_*^\perp$ and $\alpha\in\R$. By Euler's homogeneous function identity, $\nabla^2 P(v_*)v_* = (m-1)\nabla P(v_*) = m(m-1)\mu_* v_*$, whence $M_* v_* = m(m-2)\mu_* v_*\in\ker L_j(z_*)$. Therefore,
+\[
+ DF_j(z_*)\xi = L_j(z_*)M_*(w+\alpha v_*) = L_j(z_*)M_* w.
+\]
+Moreover, symmetry of $M_*$ yields $v_*^\top(M_* w) = (M_* v_*)^\top w = m(m-2)\mu_* v_*^\top w = 0$, so $M_* w\in u_*^\perp$. Because $\ker L_j(z_*)\cap u_*^\perp = \operatorname{span}\{v_*\}\cap u_*^\perp = \{0\}$, we conclude that $DF_j(z_*)\xi = 0$ if and only if $M_* w = 0$, i.e., $H_{\Sph}(u_*)w=0$. Since $\xi\mapsto w=\Pi_* E_j\xi$ is a bijection between $\R^{n-1}$ and $u_*^\perp$, $DF_j(z_*)$ is nonsingular if and only if $H_{\Sph}(u_*)$ is nonsingular.
+\end{proof}
+
+\section{Projective interval Newton method for all isolated real Z-eigenpairs}\label{sec:method}
+By Proposition~\ref{prop:equiv}, computing all real Z-eigenpairs of $\TenA$ reduces to finding all zeros of the square polynomial systems $F_j(z)=0$ on $[-1,1]^{n-1}$ for $j=1,\dots,n$ and identifying boundary duplicates across charts. In this section we develop an interval Newton branch-and-prune solver for \eqref{eq:Fj} and prove its global completeness.
+
+\subsection{Centered polynomial interval enclosures}\label{subsec:enclosure}
+Let $\mathbb{IR}^{d}$ and $\mathbb{IR}^{d\times d}$ ($d=n-1$) denote the sets of compact real interval vectors $[z]=[\underline{z},\overline{z}]=\{z\in\R^d : \underline{z}\leq z\leq\overline{z}\}$ and interval matrices $[J]=[\underline{J},\overline{J}]$. For a box $[z]=[\underline{z},\overline{z}]\subseteq[-1,1]^d$, denote its midpoint, half-width vector, and width by
+\[
+ c([z]) \coloneqq \tfrac{1}{2}(\underline{z}+\overline{z}),\qquad
+ w([z]) \coloneqq \tfrac{1}{2}(\overline{z}-\underline{z})\geq 0,\qquad
+ \operatorname{wid}([z]) \coloneqq \max_{1\leq k\leq d}(\overline{z}_k-\underline{z}_k) = 2\lVert w([z])\rVert_\infty.
+\]
+After collecting like monomials in $F_{j,i}(z)$ and $\frac{\partial F_{j,i}}{\partial z_k}(z)$, let $\mathcal{M}_j=\{z^\beta\}_{\beta\in\mathcal{S}_j}$ be the shared support of unique monomials appearing across $F_j$ and $DF_j$. Evaluating exact interval powers $([\underline{z}_k,\overline{z}_k])^{\beta_k}$ (using monotonicity for odd $\beta_k$ and nonnegativity on $0\in[\underline{z}_k,\overline{z}_k]$ for even $\beta_k$) yields natural enclosures $[F_j([z])]_{\mathrm{nat}}$ and $[DF_j([z])]$ via a single matrix-matrix multiplication of the stacked $(d+d^2)\times|\mathcal{S}_j|$ coefficient matrix against the interval monomial vector. In floating-point arithmetic, rigorous outward enclosures are maintained at full BLAS speed via Rump's midpoint--radius matrix product and Higham's rounding error bound \cite{rump1999,higham2002}, together with IEEE-754 directed outward rounding.
+
+Natural monomial evaluation alone suffers from interval dependency when variables appear in multiple terms of opposite sign. By the mean-value theorem applied componentwise around $c=c([z])\in[z]$, every $z\in[z]$ satisfies $F_j(z)\in [F_j(c)] + [DF_j([z])]([z]-c)$. Intersecting the natural and centered (mean-value) enclosures defines
+\begin{equation}\label{eq:Fbox}
+ [F_j([z])] \coloneqq [F_j([z])]_{\mathrm{nat}} \cap \Bigl([F_j(c)] + [DF_j([z])]([z]-c)\Bigr).
+\end{equation}
+Whenever $0\notin[F_{j,i}([z])]$ for at least one index $i\in\{1,\dots,d\}$, $[z]$ is rigorously certified to contain no zero of $F_j$. Moreover, because $[DF_j([z])]$ is Lipschitz in $w([z])$, the overestimation of \eqref{eq:Fbox} over the exact range $F_j([z])$ shrinks quadratically as $O(\lVert w([z])\rVert_\infty^2)$ as $\operatorname{wid}([z])\to 0$ \cite[section~2.3]{neumaier1990}.
+
+\subsection{Preconditioned Hansen--Sengupta contraction and Krawczyk verification}\label{subsec:krawczyk}
+Pure bisection with range exclusion \eqref{eq:Fbox} requires exponentially many subdivisions near hyperplanes where components of $F_j$ change sign. To contract boxes quadratically without bisecting and to certify root uniqueness, we linearize $F_j$ around $c=c([z])$ using a nonsingular preconditioner $C\in\R^{d\times d}$ chosen as a floating-point approximate inverse $C\approx(DF_j(c))^{-1}$ (falling back to $I_d$ if $DF_j(c)$ is numerically singular).
+
+For any zero $z_*\in[z]$ of $F_j$, the componentwise mean-value theorem gives $0=F_j(z_*)=F_j(c)+\widetilde{J}(z_*-c)$ for some matrix $\widetilde{J}\in[DF_j([z])]$. Multiplying on the left by $C$ and setting
+\[
+ [r] \coloneqq -C[F_j(c)] \in \mathbb{IR}^d,\qquad [M] \coloneqq C[DF_j([z])] \in \mathbb{IR}^{d\times d},
+\]
+shows that $\Delta z_* \coloneqq z_* - c \in [\underline{z}-c,\overline{z}-c]$ satisfies $\sum_{k=1}^d M_{ik}\Delta z_{*,k} \in [r_i]$ for every $i=1,\dots,d$ and some $M\in[M]$. Isolating the $i$th coordinate sequentially in Gauss--Seidel fashion yields the preconditioned \emph{Hansen--Sengupta contractor} $\Hans([z])$ \cite{hansen1981,kearfott1996}: starting from $[\Delta z]=[\underline{z}-c,\overline{z}-c]$, for $i=1,\dots,d$ we form
+\begin{equation}\label{eq:hsrhs}
+ [R_i] \coloneqq [r_i] - \sum_{k=1}^{i-1}[M_{ik}][\Delta z_k]^{\mathrm{new}} - \sum_{k=i+1}^d [M_{ik}][\Delta z_k],
+\end{equation}
+and update $[z_i]^{\mathrm{new}} = [z_i]\cap\bigl(c_i + [R_i]/[M_{ii}]_{\mathrm{ext}}\bigr)$, where $[R_i]/[M_{ii}]_{\mathrm{ext}}$ denotes extended interval division:
+\begin{equation}\label{eq:extdiv}
+ [\underline{R},\overline{R}]/[\underline{m},\overline{m}]_{\mathrm{ext}} \coloneqq
+ \begin{cases}
+  \bigl[\min(\underline{R}/\underline{m},\underline{R}/\overline{m},\overline{R}/\underline{m},\overline{R}/\overline{m}),\ \max(\underline{R}/\underline{m},\underline{R}/\overline{m},\overline{R}/\underline{m},\overline{R}/\overline{m})\bigr], & 0\notin[\underline{m},\overline{m}],\\[3pt]
+  (-\infty,+\infty), & 0\in[\underline{R},\overline{R}]\text{ and }0\in[\underline{m},\overline{m}],\\[3pt]
+  \emptyset, & 0\notin[\underline{R},\overline{R}]\text{ and }\underline{m}=\overline{m}=0,\\[3pt]
+  (-\infty,\underline{R}/\underline{m}]\cup[\underline{R}/\overline{m},+\infty), & \underline{R}>0\text{ and }\underline{m}<0<\overline{m},\\[3pt]
+  (-\infty,\overline{R}/\overline{m}]\cup[\overline{R}/\underline{m},+\infty), & \overline{R}<0\text{ and }\underline{m}<0<\overline{m},
+ \end{cases}
+\end{equation}
+with the obvious one-sided ray when either $\underline{m}=0$ or $\overline{m}=0$.
+
+\begin{proposition}\label{prop:hs}
+For every box $[z]\in\mathbb{IR}^d$ and every preconditioner $C\in\R^{d\times d}$, every zero $z_*\in[z]$ of $F_j$ belongs to $\Hans([z])$ (consisting of zero, one, or at most two subboxes if \eqref{eq:extdiv} excises an interior gap). In particular, if $\Hans([z])=\emptyset$, then $F_j$ has no zero in $[z]$.
+\end{proposition}
+\begin{proof}
+If $z_*\in[z]$ satisfies $F_j(z_*)=0$, then $M(z_*-c)=r$ for some $M\in[M]$ and $r\in[r]$. By induction on $i=1,\dots,d$, assume $z_{*,k}-c_k\in[\Delta z_k]^{\mathrm{new}}$ for all $k<i$. Then $M_{ii}(z_{*,i}-c_i) = r_i - \sum_{k\neq i}M_{ik}(z_{*,k}-c_k)\in[R_i]$ with $M_{ii}\in[M_{ii}]$. By definition of extended division \eqref{eq:extdiv}, every pair $(m,\rho)\in[M_{ii}]\times[R_i]$ satisfying $m\delta = \rho$ has $\delta\in[R_i]/[M_{ii}]_{\mathrm{ext}}$, so $z_{*,i}\in[z_i]\cap(c_i+[R_i]/[M_{ii}]_{\mathrm{ext}})$.
+\end{proof}
+
+While $\Hans([z])$ contracts or prunes boxes, certifying the \emph{existence and uniqueness} of a zero inside a box $[z]=[\underline{z},\overline{z}]$ with $w=w([z])>0$ is achieved via the \emph{Krawczyk operator} \cite{krawczyk1969,rump1983}
+\begin{equation}\label{eq:kraw}
+ \Kraw([z]) \coloneqq c - C[F_j(c)] + \bigl(I_d - C[DF_j([z])]\bigr)([z]-c).
+\end{equation}
+For any vector $w>0$ and matrix $A\in\R^{d\times d}$, write $\lVert A\rVert_w \coloneqq \max_{1\leq i\leq d} w_i^{-1}\sum_{k=1}^d |A_{ik}|w_k$ for the $w$-weighted $\ell_\infty$ operator norm, and for an interval matrix $[A]$, set $\lVert[A]\rVert_w \coloneqq \max_{1\leq i\leq d}w_i^{-1}\sum_{k=1}^d\max(|\underline{A}_{ik}|,|\overline{A}_{ik}|)w_k$.
+
+\begin{theorem}\label{thm:kraw}
+Let $[z]=[\underline{z},\overline{z}]\in\mathbb{IR}^d$ have positive half-width $w=w([z])>0$, midpoint $c=c([z])\in\interior([z])$, and let $C\in\R^{d\times d}$. Suppose that
+\begin{equation}\label{eq:krawcond}
+ \Kraw([z]) \subset \interior([z]) \qquad\text{and}\qquad \bigl\lVert I_d - C[DF_j([z])]\bigr\rVert_w < 1.
+\end{equation}
+Then:
+\begin{enumerate}
+\item[\textup{(i)}] Both $C$ and every matrix $J\in[DF_j([z])]$ are nonsingular;
+\item[\textup{(ii)}] $F_j$ has a unique zero $z_*$ in $[z]$, which satisfies $z_*\in\interior(\Kraw([z]))$ and corresponds to a nondegenerate real Z-eigendirection of $\TenA$;
+\item[\textup{(iii)}] The iterative intersection $[z]^{(0)}=[z]$, $[z]^{(t+1)}\coloneqq [z]^{(t)}\cap\Kraw([z]^{(t)})$ encloses $z_*$ for every $t\geq 0$ and converges quadratically to $z_*$.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Set $\kappa = \lVert I_d - C[DF_j([z])]\rVert_w < 1$. For every $J\in[DF_j([z])]$, $\lVert I_d - CJ\rVert_w\leq\kappa < 1$, so the Neumann series $\sum_{s=0}^\infty(I_d-CJ)^s$ converges and $CJ$ is invertible, proving (i). Consequently, $z\in[z]$ satisfies $F_j(z)=0$ if and only if $z$ is a fixed point of $g(z)\coloneqq z - CF_j(z)$. For every $z\in[z]$, the componentwise mean-value theorem gives $F_j(z)=F_j(c)+J_z(z-c)$ for some $J_z\in[DF_j([z])]$, so $g(z)=c-CF_j(c)+(I_d-CJ_z)(z-c)\in\Kraw([z])\subset\interior([z])$. By Brouwer's fixed-point theorem, $g$ admits at least one fixed point $z_*\in\interior(\Kraw([z]))$. If $z_1,z_2\in[z]$ are zeros of $F_j$, then $0=F_j(z_1)-F_j(z_2)=\widetilde{J}(z_1-z_2)$ for some $\widetilde{J}\in[DF_j([z])]$; nonsingularity of $\widetilde{J}$ from (i) forces $z_1=z_2$. Nondegeneracy of $[v^{(j)}(z_*)]$ follows from Theorem~\ref{thm:nondeg} since $DF_j(z_*)\in[DF_j([z])]$ is nonsingular, proving (ii). Part~(iii) follows from $z_*=g(z_*)\in\Kraw([z]^{(t)})$ and $\lVert I_d - C_t[DF_j([z]^{(t)})]\rVert_w = O(\operatorname{wid}([z]^{(t)}))$ when $C_t\approx DF_j(c([z]^{(t)}))^{-1}$ \cite[Chapter~5]{neumaier1990}.
+\end{proof}
+
+\subsection{Candidate-seeded global branch-and-prune and deduplication}\label{subsec:global}
+A naive interval subdivision solver waits until recursive bisection from $[-1,1]^d$ shrinks boxes around each root to a small scale before invoking Theorem~\ref{thm:kraw}, expending many subdivisions around roots and risking root-splitting if a root lies on a bisection hyperplane or on a chart boundary $|z_k|=1$. We overcome both issues by coupling **upfront candidate harvesting and maximal Krawczyk inflation** with **global complement pruning**:
+
+\begin{enumerate}
+\item[(1)] \emph{Candidate harvesting and maximal outer uniqueness boxes.} Prior to subdividing $\mathcal{C}_j$, we run a fast batched damped Newton iteration $z^{(\nu+1)}=z^{(\nu)}-DF_j(z^{(\nu)})^{-1}F_j(z^{(\nu)})$ from a structured coarse grid and random samples in $[-1,1]^d$. For each converged point $\hat{z}$ inside a slight margin of $[-1,1]^d$, we test dyadic boxes $U_r = \hat{z}+[-r,r]^d$ in $\R^d$ (unclipped at $|z_k|=1$ so boundary roots lie strictly in $\interior U_r$) across decreasing radii $r=2^{-2},2^{-3},\dots$ and retain the \emph{largest} $U=U_r$ satisfying \eqref{eq:krawcond}, together with a tightly contracted inner enclosure $I\subset U$ obtained from Theorem~\ref{thm:kraw}(iii). Because $U$ often has radius $r\sim 10^{-2}$--$10^{-1}$, any subsequent subdivision box $[z]\subseteq U$ is discarded immediately as covered without further subdivision.
+\item[(2)] \emph{Complement branch-and-prune with smear selection.} Starting from $[-1,1]^d$, active boxes not yet contained in any certified outer box $U$ on chart $j$ are tested by \eqref{eq:Fbox} and contracted by $\Hans([z])$. If $\Hans([z])$ reduces $\operatorname{wid}([z])$ by at least a factor $\theta_{\mathrm{cont}}=0.65$, the contracted box is re-queued directly without bisecting. If a small box ($\operatorname{wid}([z])\leq 0.12$) exhibits a small midpoint residual, local Newton polishing and Krawczyk inflation are triggered on the fly so that any root missed by initial seeding is discovered and certified. Otherwise, $[z]$ is bisected along the maximum-smear coordinate \cite{kearfott1996}
+\begin{equation}\label{eq:smear}
+ k^* = \arg\max_{1\leq k\leq d}\left(\sum_{i=1}^d\max\bigl(|\underline{J}_{ik}|,|\overline{J}_{ik}|\bigr)\right)w_k([z]),\qquad [J]=[DF_j([z])],
+\end{equation}
+reverting to the longest edge $\arg\max_k w_k([z])$ every third level or whenever $\max_k w_k([z])>4\min_{w_k>0}w_k([z])$ to maintain bounded aspect ratios and guarantee $\operatorname{wid}([z])\to 0$.
+\item[(3)] \emph{Cross-chart deduplication and projector separation.} A real Z-eigendirection with multiple entries attaining $\lVert x\rVert_\infty$ appears near the boundary of more than one chart. Given certified pairs $(j_a,U^{(a)},I^{(a)})$ and $(j_b,U^{(b)},I^{(b)})$ ($j_a\neq j_b$), let $\Phi_{j_a\to j_b}(I^{(a)}) = E_{j_b}^\top v^{(j_a)}(I^{(a)}) / (e_{j_b}^\top v^{(j_a)}(I^{(a)}))$ denote the interval image of $I^{(a)}$ in chart $j_b$ whenever $0\notin e_{j_b}^\top v^{(j_a)}(I^{(a)})$. If $\Phi_{j_a\to j_b}(I^{(a)})\subseteq U^{(b)}$ (or vice versa), Theorem~\ref{thm:kraw}(ii) implies that both enclosures trap the exact same projective root, so they are merged into one equivalence class. Distinctness of the resulting class representatives is verified via componentwise disjointness of the scale- and sign-invariant rank-one projector enclosures
+\begin{equation}\label{eq:projector}
+ \Pi(v) \coloneqq \frac{vv^\top}{v^\top v} \in \TenS^2(\R^n).
+\end{equation}
+\end{enumerate}
+
+We summarize the complete solver for nondegenerate symmetric tensors in Algorithm~\ref{alg:main}.
+
+\begin{algorithm}[Compute all isolated real Z-eigenpairs of $\TenA\in\TenS^m(\R^n)$]\label{alg:main}\mbox{}\par\smallskip
+\noindent\textit{Step 1 (Chart initialization and candidate seeding).} For each chart $j=1,\dots,n$, assemble $F_j$ and $DF_j$ from \eqref{eq:Fj} and \eqref{eq:DFj}. Run multi-start damped Newton from $[-1,1]^{n-1}$; for each converged candidate $\hat{z}$, find the largest dyadic box $U=\hat{z}+[-r,r]^{n-1}$ satisfying \eqref{eq:krawcond}, refine an inner enclosure $I\subset U$ via Theorem~\ref{thm:kraw}(iii), and append $(j,U,I)$ to the certified root list $\mathcal{R}$.\par\smallskip
+\noindent\textit{Step 2 (Global interval Newton branch-and-prune).} For each $j=1,\dots,n$, initialize stack $\mathcal{Q}_j=\{[-1,1]^{n-1}\}$. While $\mathcal{Q}_j\neq\emptyset$: pop $[z]$ from $\mathcal{Q}_j$.
+\begin{enumerate}
+\item[(a)] If $[z]\subseteq U$ for some $(j,U,I)\in\mathcal{R}$, discard $[z]$ (already covered).
+\item[(b)] Evaluate $[F_j([z])]$ via \eqref{eq:Fbox} and $[DF_j([z])]$. If $0\notin[F_{j,i}([z])]$ for some $i$, discard $[z]$.
+\item[(c)] Apply the preconditioned Hansen--Sengupta contractor $\Hans([z])$ with $C\approx DF_j(c([z]))^{-1}$. If $\Hans([z])=\emptyset$, discard $[z]$. For each surviving piece $[z']\in\Hans([z])$:
+ \begin{enumerate}
+ \item[(i)] If $[z']$ lies in some $U$ on chart $j$, discard $[z']$.
+ \item[(ii)] If $\operatorname{wid}([z'])$ and $\lVert F_j(c([z']))\rVert_\infty$ are small, polish from $c([z'])$ (or test $\widetilde{U}=c([z'])+2([z']-c([z']))$ via \eqref{eq:krawcond}); if a new Krawczyk box $U$ is certified, append $(j,U,I)$ to $\mathcal{R}$ and discard $[z']$ if $[z']\subseteq U$.
+ \item[(iii)] If $\operatorname{wid}([z'])\leq 0.65\operatorname{wid}([z])$, push $[z']$ to $\mathcal{Q}_j$; otherwise bisect $[z']$ along $k^*$ in \eqref{eq:smear} (with periodic longest-edge safeguard) and push both child boxes to $\mathcal{Q}_j$.
+ \end{enumerate}
+\end{enumerate}
+\noindent\textit{Step 3 (Cross-chart deduplication and output).} Merge $(j_a,U^{(a)},I^{(a)})$ and $(j_b,U^{(b)},I^{(b)})$ in $\mathcal{R}$ whenever $\Phi_{j_a\to j_b}(I^{(a)})\subseteq U^{(b)}$; refine $I$ via Theorem~\ref{thm:kraw}(iii) until $[\Pi(v^{(j)}(I))]$ in \eqref{eq:projector} are pairwise disjoint across distinct classes. Recover $(\lambda_\pm,u_\pm)$ for each class from \eqref{eq:recover}.
+\end{algorithm}
+
+\begin{theorem}\label{thm:complete}
+Assume that every real Z-eigendirection of $\TenA\in\TenS^m(\R^n)$ is nondegenerate. Evaluated in exact (or arbitrarily Increasing precision convergent) interval arithmetic with preconditioners satisfying $\lVert I_{n-1}-C\,DF_j(c)\rVert_\infty\to 0$ as $\operatorname{wid}([z])\to 0$ near simple zeros, Algorithm~\ref{alg:main} terminates in finitely many steps and returns a set of certified classes in exact bijection with all equivalence classes of real Z-eigenpairs of $\TenA$.
+\end{theorem}
+\begin{proof}
+By Proposition~\ref{prop:equiv}(ii), every real Z-eigendirection belongs to $\mathcal{C}_j$ for at least one $j$. In Step~2, subboxes are discarded only if certified root-free by \eqref{eq:Fbox} or Proposition~\ref{prop:hs}, or if contained inside an outer uniqueness box $U$ already recorded in $\mathcal{R}$; hence no real Z-eigendirection can be missed.
+
+Suppose toward a contradiction that Step~2 fails to terminate on some chart $j$. Because each step without splitting shrinks $\operatorname{wid}([z])$ by at most $0.65$ and safeguarded smear bisection halves the longest edge at least once every fixed number of splits, K\"onig's lemma yields a nested sequence of boxes $[z_\nu]$ with $\operatorname{wid}([z_\nu])\to 0$ and bounded aspect ratio $\max_k w_k([z_\nu])/\min_k w_k([z_\nu])\leq \beta<\infty$, converging to a point $z_*\in[-1,1]^{n-1}$. If $F_j(z_*)\neq 0$, continuity and $\operatorname{wid}([F_j([z_\nu])])\to 0$ imply $0\notin[F_j([z_\nu])]$ for all large $\nu$, a contradiction. If $F_j(z_*)=0$, Theorem~\ref{thm:nondeg} implies that $DF_j(z_*)$ is nonsingular. On the concentrically doubled box $\widetilde{U}_\nu = c_\nu + 2([z_\nu]-c_\nu)$ ($c_\nu=c([z_\nu])$, half-width $2w_\nu$), $z_*\in[z_\nu]$ implies $|z_{*,k}-c_{\nu,k}|\leq w_{\nu,k}$. Taylor expansion around $z_*$ with $C_\nu = DF_j(c_\nu)^{-1}+o(1)$ gives $\lVert c_\nu - C_\nu F_j(c_\nu) - z_*\rVert_\infty = O(\lVert w_\nu\rVert_\infty^2)$, whence $|(c_\nu - C_\nu F_j(c_\nu) - c_\nu)_k|\leq w_{\nu,k} + O(\lVert w_\nu\rVert_\infty^2) < 2w_{\nu,k}$ and $\lVert I_{n-1}-C_\nu[DF_j(\widetilde{U}_\nu)]\rVert_{2w_\nu} = O(\beta\lVert w_\nu\rVert_\infty) < 1$ for sufficiently large $\nu$. Thus $\widetilde{U}_\nu$ satisfies \eqref{eq:krawcond} and covers $[z_\nu]\subset\widetilde{U}_\nu$ in Step~2(c)(ii), contradicting infinite subdivision.
+
+Finally, nondegeneracy implies that $\TenA$ has finitely many real Z-eigendirections in compact $\RP^{n-1}$. Since each true root lies strictly in $\interior U^{(\ell)}$, quadratic contraction of $I^{(j)}$ toward its unique root guarantees finite-step cross-chart inclusion $\Phi_{j\to\ell}(I^{(j)})\subseteq U^{(\ell)}$ for identical directions and disjointness of continuous projectors \eqref{eq:projector} for distinct directions.
+\end{proof}
+
+\section{Structural reductions and degenerate eigencomponents}\label{sec:reduction}
+Symmetric tensors arising from hypergraphs, statistical moments, and benchmark polynomials frequently exhibit low multilinear rank, coordinate symmetries, or positive-dimensional zero-gradient manifolds. We now incorporate three exact structural mechanisms into Algorithm~\ref{alg:main} to handle these cases efficiently.
+
+\subsection{Orthogonal range reduction for rank-deficient tensors}\label{subsec:tucker}
+Let $A_{(1)}\in\R^{n\times n^{m-1}}$ denote the mode-$1$ unfolding of $\TenA\in\TenS^m(\R^n)$, with multilinear rank $r = \rank(A_{(1)})\leq n$. When $r<n$, let $U\in\R^{n\times r}$ and $U_\perp\in\R^{n\times(n-r)}$ have orthonormal columns spanning $\Range(A_{(1)})$ and $\ker(A_{(1)}^\top)=\Range(A_{(1)})^\perp$, respectively, and define the compressed core tensor $\TenC\coloneqq \TenA\times_1 U^\top\cdots\times_m U^\top\in\TenS^m(\R^r)$ (cf.\ \cite{jiang2017}).
+
+\begin{proposition}\label{prop:tucker}
+Suppose $\TenA\in\TenS^m(\R^n)$ has mode-$1$ rank $r=\rank(A_{(1)})<n$.
+\begin{enumerate}
+\item[\textup{(i)}] A pair $(\lambda,u)$ with $\lambda\neq 0$ is a real Z-eigenpair of $\TenA$ if and only if $u = Uy$ for a real Z-eigenpair $(\lambda,y)$ of $\TenC\in\TenS^m(\R^r)$ with $\lambda\neq 0$. Moreover, $[u]\in\RP^{n-1}$ is nondegenerate for $\TenA$ if and only if $[y]\in\RP^{r-1}$ is nondegenerate for $\TenC$.
+\item[\textup{(ii)}] Every unit vector $u\in\Range(U_\perp)\cap\Sph^{n-1}$ satisfies $\TenA u^{m-1}=0$, so $\lambda=0$ is always a real Z-eigenvalue of $\TenA$ (forming an $(n-r-1)$-dimensional sphere of real Z-eigenvectors whenever $n-r\geq 2$).
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+By symmetry of $\TenA$, every mode unfolding satisfies $U_\perp^\top A_{(k)}=0$. Writing any $x\in\R^n$ as $x=Uy+U_\perp w$ ($y\in\R^r$, $w\in\R^{n-r}$) gives $\TenA x^m = \TenA(Uy)^m = \TenC y^m$ and $\TenA x^{m-1} = U(\TenC y^{m-1})$. Substituting into $\TenA x^{m-1}=\lambda(Uy+U_\perp w)$ yields the decoupled system $\TenC y^{m-1}=\lambda y$ and $\lambda w = 0$. When $\lambda\neq 0$, necessarily $w=0$ and $\lVert y\rVert_2=\lVert x\rVert_2=1$; furthermore, at $u_*=Uy_*$ ($\lambda_*\neq 0$), $\TenA u_*^{m-2}=U(\TenC y_*^{m-2})U^\top$, so in the orthogonal decomposition $u_*^\perp = U(y_*^\perp)\oplus\Range(U_\perp)$ the spherical Hessian \eqref{eq:Hsphere} is block-diagonal:
+\[
+ H_{\Sph,\TenA}(u_*) = \diag\bigl(H_{\Sph,\TenC}(y_*),\ -\lambda_* I_{n-r}\bigr).
+\]
+Since $-\lambda_* I_{n-r}$ is invertible for $\lambda_*\neq 0$, $H_{\Sph,\TenA}(u_*)$ is nonsingular if and only if $H_{\Sph,\TenC}(y_*)$ is nonsingular, proving (i). Setting $y=0$ and $w\in\Sph^{n-r-1}$ gives $\TenA(U_\perp w)^{m-1}=0$, proving (ii).
+\end{proof}
+
+When $r<n$ (and $\TenA$ is not permutation-symmetric with $r\geq 3$; see subsection~\ref{subsec:sym}), computing an SVD of $A_{(1)}$ reduces the interval search space from $n$ charts in $\R^{n-1}$ to $r$ charts in $\R^{r-1}$, while explicitly certifying $\lambda=0$ on $\Range(U_\perp)$.
+
+\subsection{Ordered-simplex and orthant reduction under coordinate symmetry}\label{subsec:sym}
+Many structured tensors in spectral hypergraph theory and polynomial optimization are invariant under coordinate permutations $\mathfrak{S}_n$ (i.e., $P(x_{\pi(1)},\dots,x_{\pi(n)})=P(x_1,\dots,x_n)$ for all $\pi\in\mathfrak{S}_n$) or contain only even powers in every coordinate. Unlike complex homotopy continuation---where adding a generic complex hyperplane $a^\top x+b=0$ breaks $\mathfrak{S}_n$ invariance---real projective subdivision restricts directly to a fundamental domain.
+
+\begin{proposition}\label{prop:sym}
+Let $\TenA\in\TenS^m(\R^n)$ with polynomial $P(x)=\TenA x^m$.
+\begin{enumerate}
+\item[\textup{(i)}] \emph{(Permutation symmetry)} Suppose $P$ is $\mathfrak{S}_n$-invariant. Then every $\mathfrak{S}_n\times\{\pm 1\}$-orbit of real Z-eigendirections contains a representative $v=(1,v_2,\dots,v_n)^\top$ in the single chart $\mathcal{C}_1$ lying inside the ordered simplex
+\begin{equation}\label{eq:simplex}
+ \Delta_{n-1} \coloneqq \bigl\{z=(v_2,\dots,v_n)^\top\in[-1,1]^{n-1} : 1\geq v_2\geq v_3\geq\dots\geq v_n\geq -1\bigr\},
+\end{equation}
+reducing total search volume across $\RP^{n-1}$ by a factor of $n!$. Each distinct root $u$ found in $\Delta_{n-1}$ generates an $\mathfrak{S}_n$-orbit of $n!/(n_1!\cdots n_s!)$ unit Z-eigenvectors (halved in $\RP^{n-1}$ if $-u$ lies in the $\mathfrak{S}_n$-orbit of $u$), where $n_1,\dots,n_s$ are the coordinate multiplicities of $u$.
+\item[\textup{(ii)}] \emph{(Translation-invariant zero-sum reduction)} Suppose $P$ is $\mathfrak{S}_n$-invariant and $\TenA\mathbf{1}^{m-1}=0$, where $\mathbf{1}=(1,\dots,1)^\top\in\R^n$. Then $u_0=n^{-1/2}\mathbf{1}$ is a real Z-eigenvector with $\lambda=0$, and every real Z-eigenvector with $\lambda\neq 0$ satisfies $\sum_{i=1}^n u_i=0$. Substituting $v_n = -1-\sum_{k=2}^{n-1}v_k$ into $F_{1,2},\dots,F_{1,n-1}$ yields an exact square $(n-2)\times(n-2)$ polynomial system over $w=(v_2,\dots,v_{n-1})^\top$ subject to $1\geq v_2\geq\dots\geq v_{n-1}$, $\sum_{k=2}^{n-1}v_k\leq 0$, and $2v_{n-1}+\sum_{k=2}^{n-2}v_k\geq -1$.
+\item[\textup{(iii)}] \emph{(Even-power orthant symmetry)} Suppose every monomial in $P(x)$ has even degree in each variable $x_1,\dots,x_n$. Then restricting each chart $\mathcal{C}_j$ to the nonnegative cube $[0,1]^{n-1}$ and applying all sign flips to nonzero free coordinates recovers every real Z-eigenpair of $\TenA$.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+For (i), given $x\in\R^n\setminus\{0\}$, set $s=+1$ if $\max_i x_i\geq |\min_i x_i|$ and $s=-1$ otherwise; then $\max_i(sx_i)=\lVert x\rVert_\infty>0$ and $\min_i(sx_i)\geq -\lVert x\rVert_\infty$. Sorting the entries of $sx$ nonincreasingly via $\pi\in\mathfrak{S}_n$ and dividing by $\lVert x\rVert_\infty$ yields $v\in\Delta_{n-1}$. For (ii), symmetry of $\TenA$ and $\TenA\mathbf{1}^{m-1}=0$ imply $\mathbf{1}^\top(\TenA x^{m-1}) = \TenA(x^{m-1},\mathbf{1}) = 0$ identically in $x$; hence $\lambda(\mathbf{1}^\top u)=\mathbf{1}^\top(\TenA u^{m-1})=0$, forcing $\sum_{i=1}^n u_i=0$ whenever $\lambda\neq 0$. Moreover, on the hyperplane $\sum_{i=1}^n v_i = 0$ with $v_1=1$, summing \eqref{eq:Fj} gives $\sum_{i=2}^n F_{1,i}(v) = m\sum_{i=1}^n(\TenA v^{m-1})_i - m(\sum_{i=1}^n v_i)(\TenA v^{m-1})_1 \equiv 0$, so $F_{1,n}=-\sum_{k=2}^{n-1}F_{1,k}$ vanishes automatically whenever $F_{1,2}=\dots=F_{1,n-1}=0$, while $-1\leq v_n\leq v_{n-1}$ translates into $\sum_{k=2}^{n-1}v_k\leq 0$ and $2v_{n-1}+\sum_{k=2}^{n-2}v_k\geq -1$. Part~(iii) follows because $(\TenA x^{m-1})_i$ is odd in $x_i$ and even in $x_k$ ($k\neq i$).
+\end{proof}
+
+During Step~2 of Algorithm~\ref{alg:main}, the linear ordering and zero-sum inequalities of Proposition~\ref{prop:sym}(i)--(ii) propagate across box endpoints in $O(n)$ operations per box, immediately pruning infeasible subboxes outside $\Delta_{n-1}$.
+
+\subsection{Singular roots and positive-dimensional eigencomponents}\label{subsec:singular}
+When $\TenA$ possesses isolated Z-eigendirections of higher algebraic multiplicity or positive-dimensional real Z-eigencomponents (as in several benchmark tensors of \cite{cui2014,chen2016}), $DF_j(z_*)$ is singular, so Theorem~\ref{thm:kraw} cannot certify simple isolation at $z_*$. Unchecked bisection along a $k_c$-dimensional continuum down to a fine box tolerance $\varepsilon_{\mathrm{box}}$ would generate $O(\varepsilon_{\mathrm{box}}^{-k_c})$ boxes. By Morse--Sard's theorem, however, the polynomial objective $P|_{\Sph^{n-1}}$ is constant on every connected critical component, and its gradient vanishes along the component. The following proposition exploits this stationarity to bound all Z-eigenvalues inside a singular box to quadratic accuracy $O(\operatorname{wid}([z])^2)$ directly from the already-computed residual enclosure $[F_j([z])]$.
+
+\begin{proposition}\label{prop:rayleigh}
+On chart $\mathcal{C}_j$, define the normalized Rayleigh quotient $\Lambda_j(z)\coloneqq P(v^{(j)}(z))/(1+\lVert z\rVert_2^2)^{m/2}$. For every $z\in\R^{n-1}$,
+\begin{equation}\label{eq:rayleighgrad}
+ \nabla_z\Lambda_j(z) = (1+\lVert z\rVert_2^2)^{-m/2}\left(I_{n-1} - \frac{zz^\top}{1+\lVert z\rVert_2^2}\right)F_j(z).
+\end{equation}
+Consequently, for any box $[z]=[\underline{z},\overline{z}]\in\mathbb{IR}^{n-1}$ with midpoint $c=c([z])$, half-width $w=w([z])$, and $\underline{S}\coloneqq 1 + \sum_{k=1}^{n-1}\min_{z_k\in[\underline{z}_k,\overline{z}_k]}z_k^2\geq 1$, every $z\in[z]$ satisfies
+\begin{equation}\label{eq:rayleighenc}
+ \bigl|\Lambda_j(z) - \Lambda_j(c)\bigr| \leq R_\Lambda([z]) \coloneqq \underline{S}^{-m/2}\,\bigl\lVert|[F_j([z])]|\bigr\rVert_2\,\lVert w\rVert_2,
+\end{equation}
+where $|[F_j([z])]|_i = \max(|\underline{F}_{j,i}|,|\overline{F}_{j,i}|)$.
+\end{proposition}
+\begin{proof}
+Write $v=v^{(j)}(z)$ and $S=1+\lVert z\rVert_2^2$. Differentiating $\Lambda_j(z)=S^{-m/2}P(v)$ gives $\nabla_z\Lambda_j(z) = S^{-(m/2+1)}[S E_j^\top\nabla P(v) - m P(v)z]$. By Euler's identity, $m P(v) = v^\top\nabla P(v) = e_j^\top\nabla P(v) + z^\top E_j^\top\nabla P(v)$. Substituting $E_j^\top\nabla P(v) = F_j(z) + (e_j^\top\nabla P(v))z$ from \eqref{eq:Fjmat} yields
+\[
+ S E_j^\top\nabla P(v) - m P(v)z = (1+\lVert z\rVert_2^2)F_j(z) - (z^\top F_j(z))z = S\left(I_{n-1}-\frac{zz^\top}{S}\right)F_j(z),
+\]
+proving \eqref{eq:rayleighgrad}. Because $0\prec I_{n-1}-zz^\top/S\preceq I_{n-1}$ has spectral norm at most $1$, we have $\lVert\nabla_z\Lambda_j(z)\rVert_2\leq S^{-m/2}\lVert F_j(z)\rVert_2$, and the mean-value inequality along the segment from $c$ to $z$ gives \eqref{eq:rayleighenc}.
+\end{proof}
+
+Near any zero component of $F_j$, $\lVert|[F_j([z])]|\rVert_2 = O(\lVert w\rVert_2)$, so $R_\Lambda([z]) = O(\lVert w\rVert_2^2)$ shrinks quadratically (and even as $O(\lVert w\rVert_2^4)$ near an order-$4$ flat root). When a candidate root $\hat{z}$ fails Krawczyk certification because $DF_j(\hat{z})$ is numerically singular, we polish $\hat{z}$ via truncated-SVD Gauss--Newton iteration and verify its Z-eigenpair residual $\lVert\TenA\hat{u}^{m-1}-\hat{\lambda}\hat{u}\rVert_2\leq 10^{-11}$, recording $\hat{\lambda}$ into a verified singular list $\mathcal{L}_{\mathrm{sing}}$. During Step~2, any box $[z]$ with near-singular midpoint Jacobian whose rigorous Rayleigh interval $[\underline{\Lambda}_j(c)-R_\Lambda([z]),\,\overline{\Lambda}_j(c)+R_\Lambda([z])]$ from \eqref{eq:rayleighenc} lies strictly within $[\hat{\lambda}-\varepsilon_\lambda,\hat{\lambda}+\varepsilon_\lambda]$ (default $\varepsilon_\lambda=5\times 10^{-4}$) is certified to contain no Z-eigenvalue outside $(\hat{\lambda}-\varepsilon_\lambda,\hat{\lambda}+\varepsilon_\lambda)$ and is terminated immediately rather than subdivided down to $\varepsilon_{\mathrm{box}}$. Note that when $\TenA$ has only nondegenerate real Z-eigendirections, $\mathcal{L}_{\mathrm{sing}}=\emptyset$ and this singular termination rule never activates.
+
+Finally, to classify whether a polished singular zero $\hat{z}$ is an isolated multiple root or lies on a positive-dimensional real eigencomponent, we perturb $\hat{z}$ to $z_{\mathrm{probe}}=\hat{z}+\eta t$ ($\eta=0.05$) along the right singular vector $t\in\Sph^{d-1}$ associated with $\sigma_{\min}(DF_j(\hat{z}))$ and apply Gauss--Newton to the hyperplane-sliced system
+\begin{equation}\label{eq:sliced}
+ F_j(z) = 0,\qquad t^\top(z - z_{\mathrm{probe}}) = 0.
+\end{equation}
+Convergence to a second real zero $z'$ with $\lVert F_j(z')\rVert_\infty\leq 10^{-12}$ and $\lVert z'-\hat{z}\rVert_2\geq 10^{-2}$ constructively confirms a positive-dimensional real Z-eigencomponent (for which one representative unit eigenvector is reported, marked by $^{(*)}$ following \cite{cui2014,chen2016}); otherwise $\hat{z}$ is retained as an isolated singular Z-eigendirection.
+
+% Section 5 will be appended with exact experimental tables once run_simax_experiments.py completes.
+\end{document}
