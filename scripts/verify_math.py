@@ -571,10 +571,25 @@ def check_sec9_symbolic_counts() -> None:
     # Hessian of f = P/3 = x*y^2 at (1,0) along y: d^2/dy^2(1*y^2) - P(1,0) = 2 - 0 = 2
     assert sp.diff(P_xy / 3, y, 2).subs({x: 1, y: 0}) - P_xy.subs({x: 1, y: 0}) == 2
 
-    # 3. Section 9.6 singular example P = 8*x^3 + 12*x*y^2
+    # 3. Section 8 singular example P = 8*x^3 + 12*x*y^2
     P_sing = 8 * x ** 3 + 12 * x * y ** 2
     eq_sing = sp.simplify((sp.diff(P_sing, y).subs(x, 1) - y * sp.diff(P_sing, x).subs(x, 1)) / 3)
     assert eq_sing == -4 * y ** 3
+
+    # 4. Qi (2005) / Cui-Dai-Nie (2014) Ex. 4.1: x^4 + 2*y^4 + 3*z^4 -> 13 directions, 7 distinct eigenvalues
+    # Nonzero support S subseteq {1,2,3} with weights w = (1, 2, 3): sum_{i in S} (1/w_i) = 1/lambda,
+    # each support of size s contributes 2^{s-1} projective directions: 3*1 + 3*2 + 1*4 = 13!
+    dir_count_41 = 3 * (2 ** 0) + 3 * (2 ** 1) + 1 * (2 ** 2)
+    eigs_41 = {
+        sp.Rational(1, 1),
+        sp.Rational(2, 1),
+        sp.Rational(3, 1),
+        1 / (sp.Rational(1, 1) + sp.Rational(1, 2)),
+        1 / (sp.Rational(1, 1) + sp.Rational(1, 3)),
+        1 / (sp.Rational(1, 2) + sp.Rational(1, 3)),
+        1 / (sp.Rational(1, 1) + sp.Rational(1, 2) + sp.Rational(1, 3)),
+    }
+    assert dir_count_41 == 13 and len(eigs_41) == 7
     print("  PASS")
 
 

@@ -10,7 +10,7 @@
     "distinct_directions": 5,
     "checked_regions": 1397,
     "unresolved_regions": 0,
-    "time_sec": 0.5814889000030234,
+    "time_sec": 0.5416649999679066,
     "outer_boxes_float": [
       [
         [
@@ -75,7 +75,7 @@
     "distinct_directions": 5,
     "checked_regions": 1547,
     "unresolved_regions": 0,
-    "time_sec": 0.23189819999970496,
+    "time_sec": 0.21769690001383424,
     "outer_boxes_float": [
       [
         [
@@ -140,7 +140,7 @@
     "distinct_directions": 5,
     "checked_regions": 1391,
     "unresolved_regions": 0,
-    "time_sec": 0.24084769998444244,
+    "time_sec": 0.2352499999688007,
     "outer_boxes_float": [
       [
         [
@@ -205,7 +205,7 @@
     "distinct_directions": 7,
     "checked_regions": 1979,
     "unresolved_regions": 0,
-    "time_sec": 0.8473439000081271,
+    "time_sec": 0.7950921999872662,
     "outer_boxes_float": [
       [
         [
@@ -290,7 +290,7 @@
     "distinct_directions": 7,
     "checked_regions": 2175,
     "unresolved_regions": 0,
-    "time_sec": 0.3901233000215143,
+    "time_sec": 0.35130139999091625,
     "outer_boxes_float": [
       [
         [

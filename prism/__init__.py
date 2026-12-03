@@ -6,6 +6,7 @@ dimension-free global implicit function reduction.
 """
 
 from .atlas import ChartSystem, Poly, certify_general_tensor, replay_verify_general
+from .baselines import solve_complex_homotopy, solve_jacobian_sdp
 from .intervals import Interval, enlarge_box, krawczyk_step
 from .reduction import (
     certify_reduced_family,
@@ -14,7 +15,7 @@ from .reduction import (
     solve_highdim_instance,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __all__ = [
     "Interval",
     "Poly",
@@ -23,6 +24,8 @@ __all__ = [
     "krawczyk_step",
     "certify_general_tensor",
     "replay_verify_general",
+    "solve_complex_homotopy",
+    "solve_jacobian_sdp",
     "make_family_evaluator",
     "certify_reduced_family",
     "generate_exact_rational_perturbation",

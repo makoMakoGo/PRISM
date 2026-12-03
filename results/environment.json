@@ -2,5 +2,7 @@
   "cpu": "12th Gen Intel(R) Core(TM) i7-12700H",
   "os": "Windows 11 (AMD64)",
   "python": "3.13.11",
-  "numpy": "2.4.0"
+  "numpy": "2.4.0",
+  "scipy": "1.18.1",
+  "cvxpy": "1.9.4"
 }
